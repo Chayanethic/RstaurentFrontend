@@ -32,7 +32,7 @@ export default function RestaurantNotFound() {
       ></div>
       <div 
         className="absolute bottom-1/4 right-[10%] sm:right-1/4 w-[250px] sm:w-[350px] md:w-[400px] h-[250px] sm:h-[350px] md:h-[400px] bg-teal-400/10 rounded-full blur-[80px] sm:blur-[120px] pointer-events-none transition-transform duration-700 ease-out"
-        style={{ transform: `translate(${-mousePos.x}px, ${{-mousePos.y}}px)` }}
+       style={{ transform: `translate(${-mousePos.x}px, ${-mousePos.y}px)` }}
       ></div>
 
       {/* --- FLOATING FOOD EMOJIS (Responsive sizing & opacity) --- */}
