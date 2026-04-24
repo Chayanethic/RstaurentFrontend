@@ -70,6 +70,10 @@ export default function DashboardPage() {
     router.push("/login");
   };
 
+  /* // 🚨 FUTURE DELIVERY HUB LOGIC (SAFELY COMMENTED OUT FOR LATER)
+  // When you finish building the Delivery Hub, uncomment this function 
+  // and change the Link below back to a <div onClick={navigateToDeliveryServer}>
+  
   const navigateToDeliveryServer = async () => {
     if (!hotelId) return;
     const { data: { session } } = await supabase.auth.getSession();
@@ -80,6 +84,7 @@ export default function DashboardPage() {
       
     window.open(`${deliveryServerUrl}/admin/dashboard?hotelId=${hotelId}&token=${session?.access_token}`, '_blank');
   };
+  */
 
   if (isLoading) {
     return (
@@ -223,8 +228,9 @@ export default function DashboardPage() {
           </Link>
 
           {/* 🚨 THE MICROSERVICE BRIDGE: CLOUD DELIVERY HUB 🚨 */}
-          <div 
-            onClick={navigateToDeliveryServer} 
+          {/* NOW ROUTES TO COMING SOON PAGE */}
+          <Link 
+            href="/coming-soon" 
             className="dashboard-card group cursor-pointer border-blue-200 hover:border-blue-400 bg-blue-50/30"
           >
             <div className="card-icon-wrapper" style={{ backgroundColor: '#eff6ff', color: '#2563eb' }}>
@@ -233,7 +239,7 @@ export default function DashboardPage() {
             <h2 className="card-title text-blue-900 group-hover:text-blue-700">Cloud Delivery Hub</h2>
             <p className="card-desc">Manage external deliveries, dispatch drivers, and view separate delivery revenue.</p>
             <div className="card-hover-border" style={{ borderBottomColor: '#3b82f6' }}></div>
-          </div>
+          </Link>
 
           <Link href="/settings" className="dashboard-card group xl:col-span-4">
             <div className="w-14 h-14 rounded-xl flex items-center justify-center mb-6 transition-all duration-400 bg-slate-100 text-slate-600 group-hover:bg-slate-800 group-hover:text-white shadow-slate-500/20">
@@ -349,7 +355,7 @@ export default function DashboardPage() {
         .grid > a:nth-child(5) { animation-delay: 0.25s; }
         .grid > a:nth-child(6) { animation-delay: 0.30s; }
         .grid > a:nth-child(7) { animation-delay: 0.35s; }
-        .grid > div:nth-child(8) { animation-delay: 0.40s; } /* Delivery Hub */
+        .grid > a:nth-child(8) { animation-delay: 0.40s; } /* Delivery Hub */
         .grid > a:nth-child(9) { animation-delay: 0.45s; }
       `}} />
     </div>
