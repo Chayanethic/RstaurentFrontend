@@ -47,15 +47,10 @@ export default function AdvancedMenuManager() {
   // 1. Initialize Data
   const fetchData = async (hotelId: string) => {
     try {
-      // 🚨 CTO FIX: BULLETPROOF CACHE-BUSTER!
-      // 1. cache: 'no-store' tells Next.js to skip cache
-      // 2. &_t=${Date.now()} forces the browser to treat this as a brand new URL every single time
+      // 🚨 CTO FIX: Removed custom headers to fix the Go Backend CORS error!
+      // cache: 'no-store' and _t=Date.now() are kept to safely bust the cache.
       const res = await fetch(`${BACKEND_URL}/api/menu?hotelId=${hotelId}&_t=${Date.now()}`, {
-        cache: "no-store",
-        headers: {
-          "Pragma": "no-cache",
-          "Cache-Control": "no-cache"
-        }
+        cache: "no-store"
       });
       if (!res.ok) throw new Error("Failed to fetch");
       const data = await res.json();
@@ -298,7 +293,6 @@ export default function AdvancedMenuManager() {
 
     return { ...category, items: filteredItems };
   }).filter(category => (category.items || []).length > 0);
-  
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans pb-24 relative overflow-hidden">
       <div className="absolute top-0 left-1/4 w-[600px] h-[400px] bg-emerald-400/10 rounded-full blur-[100px] pointer-events-none -translate-y-1/2"></div>

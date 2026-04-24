@@ -46,7 +46,7 @@ export default function CustomerApp() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
 
-  // 1. Initial Boot
+  // 1. Initial Boot (Stale-While-Revalidate Cache)
   useEffect(() => {
     if (!hotelId) return;
     const storedCustomer = localStorage.getItem(`customer_session_${hotelId}`);
@@ -54,13 +54,27 @@ export default function CustomerApp() {
 
     const fetchAppConfig = async () => {
       try {
-        const cachedMenu = sessionStorage.getItem(`menu_cache_${hotelId}`);
-        if (cachedMenu) setCategories(JSON.parse(cachedMenu));
+        const cMenu = sessionStorage.getItem(`menu_cache_${hotelId}`);
+        const cMkt = sessionStorage.getItem(`mkt_cache_${hotelId}`);
+        const cHotel = sessionStorage.getItem(`hotel_cache_${hotelId}`);
 
+        // 🚨 CTO FIX: STALE-WHILE-REVALIDATE!
+        // Show the cached menu instantly so the customer doesn't see a loading spinner!
+        if (cMenu && cMkt && cHotel) {
+          setCategories(JSON.parse(cMenu));
+          setMarketing(JSON.parse(cMkt));
+          setHotelInfo(JSON.parse(cHotel));
+          setIsLoading(false); 
+          // Notice there is NO 'return' here anymore! 
+          // We let the code continue down below to fetch fresh data in the background.
+        }
+
+        // Fetch fresh data in the background (Removes custom headers to avoid CORS error)
+        const now = Date.now();
         const [catRes, mktRes, hotelRes] = await Promise.all([
-          fetch(`${BACKEND_URL}/api/menu?hotelId=${hotelId}`, { cache: 'no-store' }),
-          fetch(`${BACKEND_URL}/api/marketing?hotelId=${hotelId}`, { cache: 'no-store' }),
-          fetch(`${BACKEND_URL}/api/hotel?hotelId=${hotelId}&_t=${Date.now()}`, { cache: 'no-store' })
+          fetch(`${BACKEND_URL}/api/menu?hotelId=${hotelId}&_t=${now}`, { cache: 'no-store' }),
+          fetch(`${BACKEND_URL}/api/marketing?hotelId=${hotelId}&_t=${now}`, { cache: 'no-store' }),
+          fetch(`${BACKEND_URL}/api/hotel?hotelId=${hotelId}&_t=${now}`, { cache: 'no-store' })
         ]);
         
         if (catRes.ok) {
@@ -68,8 +82,17 @@ export default function CustomerApp() {
           setCategories(freshCategories || []);
           sessionStorage.setItem(`menu_cache_${hotelId}`, JSON.stringify(freshCategories || [])); 
         }
-        if (mktRes.ok) setMarketing(await mktRes.json());
-        if (hotelRes.ok) setHotelInfo(await hotelRes.json());
+        if (mktRes.ok) {
+          const freshMkt = await mktRes.json();
+          setMarketing(freshMkt);
+          sessionStorage.setItem(`mkt_cache_${hotelId}`, JSON.stringify(freshMkt));
+        }
+        if (hotelRes.ok) {
+          const freshHotel = await hotelRes.json();
+          setHotelInfo(freshHotel);
+          sessionStorage.setItem(`hotel_cache_${hotelId}`, JSON.stringify(freshHotel));
+        }
+
       } catch (error) { 
         console.error("Load failed", error); 
       } finally { 
@@ -79,13 +102,58 @@ export default function CustomerApp() {
     fetchAppConfig();
   }, [hotelId]);
 
+  // The Zomato Wake-Up Trick
+  useEffect(() => {
+    const silentMenuSync = async () => {
+      if (!hotelId) return;
+      try {
+        // Removed custom headers here too
+        const res = await fetch(`${BACKEND_URL}/api/menu?hotelId=${hotelId}&_t=${Date.now()}`, { cache: 'no-store' });
+        if (res.ok) {
+          const freshCategories = await res.json();
+          setCategories(freshCategories || []);
+          sessionStorage.setItem(`menu_cache_${hotelId}`, JSON.stringify(freshCategories || []));
+          
+          setCart((prevCart: any) => {
+            const newCart = { ...prevCart };
+            let cartModified = false;
+            let soldOutNames: string[] = [];
+            const allFreshItems = (freshCategories || []).flatMap((c: any) => c.items);
+            
+            Object.keys(newCart).forEach(itemId => {
+              const freshItem = allFreshItems.find((i: any) => i.id === itemId);
+              if (!freshItem || freshItem.isAvailable === false) {
+                soldOutNames.push(newCart[itemId].item.name);
+                delete newCart[itemId];
+                cartModified = true;
+              }
+            });
+
+            if (cartModified) {
+              alert(`Oops! The following items just sold out and were removed from your cart: \n\n${soldOutNames.join(", ")}`);
+            }
+            return cartModified ? newCart : prevCart;
+          });
+        }
+      } catch (e) {}
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') silentMenuSync();
+    };
+
+    window.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => window.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [hotelId]);
+
   // 2. Fetch Orders 
   const fetchMyOrders = async (pageToLoad: number = 1, isAppending: boolean = false) => {
     if (!customer?.id || !hotelId) return;
     if (isAppending) setIsLoadingMore(true);
 
     try {
-      const res = await fetch(`${BACKEND_URL}/api/orders?customerId=${customer.id}&hotelId=${hotelId}&page=${pageToLoad}&limit=5`, { cache: 'no-store' });
+      // Removed custom headers here too
+      const res = await fetch(`${BACKEND_URL}/api/orders?customerId=${customer.id}&hotelId=${hotelId}&page=${pageToLoad}&limit=5&_t=${Date.now()}`, { cache: 'no-store' });
       const data = await res.json();
       
       if (data && data.orders) {
@@ -106,7 +174,6 @@ export default function CustomerApp() {
   useEffect(() => { fetchMyOrders(); }, [customer?.id, hotelId]); 
 
   // --- AUTH FLOW ---
-  // 🚨 STRICT TYPES: React.FormEvent fixes the form submission red lines!
   const handleSendOTP = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (phone.length < 10 || !name) return alert("Enter valid name and 10-digit number.");
@@ -138,7 +205,6 @@ export default function CustomerApp() {
   const safeCart = cart || {};
   const cartArray = Object.values(safeCart);
   
-  // 🚨 STRICT TYPES: Forcing these to be numbers fixes the JSX red lines!
   const totalItems: number = cartArray.reduce((sum: number, item: any) => sum + (item?.quantity || 0), 0);
   const cartSubtotal: number = cartArray.reduce((sum: number, item: any) => sum + ((item?.pricePaid || 0) * (item?.quantity || 0)), 0);
   
@@ -199,6 +265,29 @@ export default function CustomerApp() {
   // --- FINAL PAYMENT ---
   const processFinalOrder = async () => {
     setIsProcessingPayment(true);
+    
+    try {
+       const res = await fetch(`${BACKEND_URL}/api/menu?hotelId=${hotelId}&_t=${Date.now()}`, { cache: 'no-store' });
+       if (res.ok) {
+         const freshCategories = await res.json();
+         const allFreshItems = freshCategories.flatMap((c: any) => c.items);
+         let hasSoldOutItem = false;
+         
+         Object.keys(safeCart).forEach(itemId => {
+            const freshItem = allFreshItems.find((i: any) => i.id === itemId);
+            if (!freshItem || freshItem.isAvailable === false) hasSoldOutItem = true;
+         });
+         
+         if (hasSoldOutItem) {
+            alert("Order failed! An item in your cart just sold out. Please review your cart.");
+            setIsProcessingPayment(false);
+            setCheckoutPhase("IDLE");
+            window.dispatchEvent(new Event("visibilitychange"));
+            return;
+         }
+       }
+    } catch(e) {}
+
     const orderItems = Object.entries(safeCart).map(([menuItemId, cartItem]: [string, any]) => ({ menuItemId, quantity: cartItem.quantity }));
     
     await fetch(`${BACKEND_URL}/api/orders`, {
