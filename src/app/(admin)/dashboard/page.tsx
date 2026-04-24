@@ -158,7 +158,8 @@ export default function DashboardPage() {
         {/* --- 2. BRAND DNA: UNIFIED EMERALD GRID --- */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 xl:gap-8">
           
-          <Link href="/menu" className="dashboard-card group">
+          {/* 🚨 ADDED prefetch={false} TO ALL LINKS TO SAVE VERCEL EDGE REQUESTS */}
+          <Link href="/menu" prefetch={false} className="dashboard-card group">
             <div className="card-icon-wrapper">
               <span className="text-2xl">🍽️</span>
             </div>
@@ -167,7 +168,7 @@ export default function DashboardPage() {
             <div className="card-hover-border"></div>
           </Link>
 
-          <Link href="/tables" className="dashboard-card group">
+          <Link href="/tables" prefetch={false} className="dashboard-card group">
             <div className="card-icon-wrapper">
               <span className="text-2xl">📱</span>
             </div>
@@ -176,7 +177,7 @@ export default function DashboardPage() {
             <div className="card-hover-border"></div>
           </Link>
 
-          <Link href="/live-orders" className="dashboard-card group relative overflow-hidden">
+          <Link href="/live-orders" prefetch={false} className="dashboard-card group relative overflow-hidden">
             <div className="absolute top-6 right-6 flex items-center gap-2 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-100 z-20">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
@@ -191,7 +192,7 @@ export default function DashboardPage() {
             <div className="card-hover-border"></div>
           </Link>
 
-          <Link href="/floor-plan" className="dashboard-card group">
+          <Link href="/floor-plan" prefetch={false} className="dashboard-card group">
             <div className="card-icon-wrapper">
               <span className="text-2xl">🗺️</span>
             </div>
@@ -200,7 +201,7 @@ export default function DashboardPage() {
             <div className="card-hover-border"></div>
           </Link>
 
-          <Link href="/revenue" className="dashboard-card group">
+          <Link href="/revenue" prefetch={false} className="dashboard-card group">
             <div className="card-icon-wrapper">
               <span className="text-2xl">📈</span>
             </div>
@@ -209,7 +210,7 @@ export default function DashboardPage() {
             <div className="card-hover-border"></div>
           </Link>
 
-          <Link href="/inventory" className="dashboard-card group">
+          <Link href="/inventory" prefetch={false} className="dashboard-card group">
             <div className="card-icon-wrapper">
               <span className="text-2xl">📦</span>
             </div>
@@ -218,7 +219,7 @@ export default function DashboardPage() {
             <div className="card-hover-border"></div>
           </Link>
 
-          <Link href="/marketing" className="dashboard-card group">
+          <Link href="/marketing" prefetch={false} className="dashboard-card group">
             <div className="card-icon-wrapper">
               <span className="text-2xl">🚀</span>
             </div>
@@ -231,6 +232,7 @@ export default function DashboardPage() {
           {/* NOW ROUTES TO COMING SOON PAGE */}
           <Link 
             href="/coming-soon" 
+            prefetch={false}
             className="dashboard-card group cursor-pointer border-blue-200 hover:border-blue-400 bg-blue-50/30"
           >
             <div className="card-icon-wrapper" style={{ backgroundColor: '#eff6ff', color: '#2563eb' }}>
@@ -241,7 +243,7 @@ export default function DashboardPage() {
             <div className="card-hover-border" style={{ borderBottomColor: '#3b82f6' }}></div>
           </Link>
 
-          <Link href="/settings" className="dashboard-card group xl:col-span-4">
+          <Link href="/settings" prefetch={false} className="dashboard-card group xl:col-span-4">
             <div className="w-14 h-14 rounded-xl flex items-center justify-center mb-6 transition-all duration-400 bg-slate-100 text-slate-600 group-hover:bg-slate-800 group-hover:text-white shadow-slate-500/20">
               <span className="text-2xl">⚙️</span>
             </div>
