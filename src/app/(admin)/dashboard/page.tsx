@@ -10,8 +10,10 @@ const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:808
 
 export default function DashboardPage() {
   const [email, setEmail] = useState("");
-  const [hotelName, setHotelName] = useState(null);
-  const [hotelId, setHotelId] = useState(null);
+  // 🚨 CTO FIX 1: Tell TypeScript these are exactly strings (not 'never' or 'null')
+  const [hotelName, setHotelName] = useState<string>("");
+  const [hotelId, setHotelId] = useState<string | null>(null);
+  
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
@@ -106,7 +108,8 @@ export default function DashboardPage() {
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 bg-gradient-to-br from-emerald-500 to-teal-600 rounded-lg flex items-center justify-center shadow-md shadow-emerald-500/20">
               <span className="text-white text-sm font-black">
-                {hotelName ? hotelName.charAt(0).toUpperCase() : "S"}
+                {/* 🚨 CTO FIX 2: Wrapped hotelName in String() to mathematically guarantee it will not crash Vercel */}
+                {hotelName ? String(hotelName).charAt(0).toUpperCase() : "S"}
               </span>
             </div>
             <h1 className="font-black text-lg tracking-tight text-slate-900 truncate max-w-[200px] sm:max-w-xs">
