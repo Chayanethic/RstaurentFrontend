@@ -11,20 +11,21 @@ const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:808
 
 export default function TableManager() {
   const router = useRouter();
-  const [hotelId, setHotelId] = useState(null);
-  const [hotelName, setHotelName] = useState("Our Restaurant");
-  const [tables, setTables] = useState([]);
+  // 🚨 TS FIX: Explicitly type your state hooks
+  const [hotelId, setHotelId] = useState<string | null>(null);
+  const [hotelName, setHotelName] = useState<string>("Our Restaurant");
+  const [tables, setTables] = useState<any[]>([]);
   
   // New Table States
-  const [newTableNumber, setNewTableNumber] = useState("");
-  const [newTableCapacity, setNewTableCapacity] = useState("4"); // Default 4 chairs
+  const [newTableNumber, setNewTableNumber] = useState<string>("");
+  const [newTableCapacity, setNewTableCapacity] = useState<string>("4"); // Default 4 chairs
   
   // Edit Table State
-  const [editingTable, setEditingTable] = useState(null);
-  const [isSubmittingEdit, setIsSubmittingEdit] = useState(false);
+  const [editingTable, setEditingTable] = useState<any | null>(null);
+  const [isSubmittingEdit, setIsSubmittingEdit] = useState<boolean>(false);
   
-  const [isLoading, setIsLoading] = useState(true);
-  const [isAdding, setIsAdding] = useState(false);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isAdding, setIsAdding] = useState<boolean>(false);
 
   // 1. Initial Setup
   useEffect(() => {
@@ -56,10 +57,10 @@ export default function TableManager() {
   }, [router]);
 
   // 2. Fetch Tables
-  const fetchTables = async (id) => {
+  // 🚨 TS FIX: Typed 'id' as string
+  const fetchTables = async (id: string) => {
     try {
       // 🚨 UPDATED: Fetching tables from Go. 
-      // (Using floor-plan here because Go's FloorPlan route returns tables mapped with all the exact data we need!)
       const res = await fetch(`${BACKEND_URL}/api/floor-plan?hotelId=${id}`);
       if (res.ok) setTables(await res.json());
     } catch (error) {
@@ -68,7 +69,8 @@ export default function TableManager() {
   };
 
   // 3. Add Table (Now with Capacity)
-  const handleAddTable = async (e) => {
+  // 🚨 TS FIX: Typed 'e' as React.FormEvent
+  const handleAddTable = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!hotelId || !newTableNumber) return toast.error("Table number required");
     setIsAdding(true);
@@ -91,7 +93,7 @@ export default function TableManager() {
       setNewTableNumber("");
       setNewTableCapacity("4"); // reset to default
       await fetchTables(hotelId);
-    } catch (error) {
+    } catch (error: any) {
       toast.error(error.message || "Failed to add table.");
     } finally {
       setIsAdding(false);
@@ -99,7 +101,8 @@ export default function TableManager() {
   };
 
   // 4. Update Existing Table Capacity
-  const handleUpdateCapacity = async (e) => {
+  // 🚨 TS FIX: Typed 'e' as React.FormEvent
+  const handleUpdateCapacity = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmittingEdit(true);
     try {
@@ -114,7 +117,7 @@ export default function TableManager() {
         })
       });
       toast.success("Table capacity updated!");
-      await fetchTables(hotelId);
+      await fetchTables(hotelId as string);
       setEditingTable(null);
     } catch (error) {
       toast.error("Failed to update seats");
@@ -124,21 +127,23 @@ export default function TableManager() {
   };
 
   // 5. Delete Table
-  const handleDeleteTable = async (id, number) => {
+  // 🚨 TS FIX: Typed 'id' and 'number'
+  const handleDeleteTable = async (id: string, number: string | number) => {
     if (!confirm(`Are you sure you want to delete Table ${number}? This will permanently invalidate its QR code.`)) return;
     
     try {
       // 🚨 UPDATED: Delete Table in Go
       await fetch(`${BACKEND_URL}/api/tables/${id}`, { method: "DELETE" });
       toast.success("Table deleted successfully");
-      await fetchTables(hotelId);
+      await fetchTables(hotelId as string);
     } catch (error) {
       toast.error("Failed to delete table.");
     }
   };
 
   // 6. STICKER GENERATOR
-  const downloadSticker = (tableNumber) => {
+  // 🚨 TS FIX: Typed 'tableNumber'
+  const downloadSticker = (tableNumber: string | number) => {
     const canvas = document.createElement("canvas");
     canvas.width = 800; 
     canvas.height = 1100;
@@ -162,7 +167,7 @@ export default function TableManager() {
     ctx.letterSpacing = "3px";
     ctx.fillText("SCAN TO ORDER & PAY", 400, 210);
 
-    const qrCanvas = document.getElementById(`qr-canvas-${tableNumber}`);
+    const qrCanvas = document.getElementById(`qr-canvas-${tableNumber}`) as HTMLCanvasElement;
     if (qrCanvas) {
       ctx.shadowColor = "rgba(0,0,0,0.1)";
       ctx.shadowBlur = 30;
