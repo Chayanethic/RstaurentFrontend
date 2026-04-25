@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2, Plus, Image as ImageIcon, Search, PowerOff, Power, AlertOctagon, ChevronRight, Loader2, FolderOpen, Library } from "lucide-react";
+import { Pencil, Trash2, Plus, Image as ImageIcon, Search, PowerOff, Power, AlertOctagon, ChevronRight, Loader2, FolderOpen, Library, ChevronDown } from "lucide-react";
 import toast from "react-hot-toast";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
@@ -34,7 +34,7 @@ export default function EnterpriseMenuManager() {
   const [categoryName, setCategoryName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // 🚨 NEW ASSET LIBRARY STATE
+  // 🚨 ASSET LIBRARY STATE
   const [isAssetLibraryOpen, setIsAssetLibraryOpen] = useState(false);
   const [globalAssets, setGlobalAssets] = useState<any[]>([]);
   const [isLoadingAssets, setIsLoadingAssets] = useState(false);
@@ -243,13 +243,13 @@ export default function EnterpriseMenuManager() {
   };
 
   const VegMark = () => (
-    <div className="w-3.5 h-3.5 border-2 border-emerald-600 flex items-center justify-center p-[1px] rounded-sm bg-white shadow-sm">
+    <div className="w-3.5 h-3.5 sm:w-4 sm:h-4 border-2 border-emerald-600 flex items-center justify-center p-[1px] rounded-sm bg-white shadow-sm shrink-0">
       <div className="w-full h-full bg-emerald-600 rounded-full"></div>
     </div>
   );
   
   const NonVegMark = () => (
-    <div className="w-3.5 h-3.5 border-2 border-rose-600 flex items-center justify-center p-[1px] rounded-sm bg-white shadow-sm">
+    <div className="w-3.5 h-3.5 sm:w-4 sm:h-4 border-2 border-rose-600 flex items-center justify-center p-[1px] rounded-sm bg-white shadow-sm shrink-0">
       <div className="w-full h-full bg-rose-600 rounded-full"></div>
     </div>
   );
@@ -278,49 +278,53 @@ export default function EnterpriseMenuManager() {
   return (
     <div className="h-screen bg-[#f2f9f5] flex flex-col overflow-hidden font-sans">
       
-      {/* HEADER */}
-      <header className="h-16 flex-shrink-0 bg-[#f9fdfa] border-b border-emerald-100 shadow-sm flex items-center justify-between px-4 lg:px-6 z-20">
-        <div className="flex items-center gap-4">
-          <button onClick={() => router.push("/dashboard")} className="w-8 h-8 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg flex items-center justify-center transition-colors font-black">
+      {/* 🚨 RESPONSIVE HEADER */}
+      <header className="h-16 flex-shrink-0 bg-[#f9fdfa] border-b border-emerald-100 shadow-sm flex items-center justify-between px-3 sm:px-6 z-20">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <button onClick={() => router.push("/dashboard")} className="w-8 h-8 sm:w-10 sm:h-10 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg flex items-center justify-center transition-colors font-black shrink-0">
             &larr;
           </button>
-          <h1 className="font-black text-xl text-emerald-950 hidden sm:block tracking-tight">Menu Manager</h1>
+          <h1 className="font-black text-lg sm:text-xl text-emerald-950 tracking-tight truncate max-w-[120px] sm:max-w-none">Menu</h1>
         </div>
         <div className="flex gap-2 sm:gap-3">
-          <button onClick={() => setCategoryModalOpen(true)} className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-emerald-200 text-emerald-800 rounded-lg hover:bg-emerald-50 font-bold text-xs shadow-sm transition-all">
-            <Plus size={14} /> New Category
+          <button onClick={() => setCategoryModalOpen(true)} className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-white border border-emerald-200 text-emerald-800 rounded-lg sm:rounded-xl hover:bg-emerald-50 font-bold text-[10px] sm:text-xs shadow-sm transition-all whitespace-nowrap">
+            <Plus size={14} className="shrink-0" />
+            <span className="hidden sm:inline">New Category</span>
+            <span className="sm:hidden">Category</span>
           </button>
-          <button onClick={() => openItemModal(null)} disabled={categories.length === 0} className="flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-black text-xs shadow-sm transition-all disabled:opacity-50">
-            <Plus size={14} /> Add Food
+          <button onClick={() => openItemModal(null)} disabled={categories.length === 0} className="flex items-center gap-1 sm:gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 bg-emerald-600 text-white rounded-lg sm:rounded-xl hover:bg-emerald-700 font-black text-[10px] sm:text-xs shadow-sm transition-all disabled:opacity-50 whitespace-nowrap">
+            <Plus size={14} className="shrink-0" />
+            <span className="hidden sm:inline">Add Food</span>
+            <span className="sm:hidden">Food</span>
           </button>
         </div>
       </header>
 
       {/* SPLIT PANE WORKSPACE */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
         
-        {/* LEFT PANE: Categories Sidebar */}
-        <aside className="w-72 bg-[#f9fdfa] border-r border-emerald-100 flex flex-col h-full flex-shrink-0 relative z-10">
-          <div className="p-4 border-b border-emerald-100/50 bg-[#f2f9f5]/50">
-            <h3 className="text-[10px] font-black text-emerald-700/60 uppercase tracking-widest">Categories ({categories.length})</h3>
+        {/* 🚨 LEFT PANE: SHRUNK DESKTOP SIDEBAR (w-48 lg:w-56) & MOBILE SLIDER */}
+        <aside className="w-full md:w-48 lg:w-56 bg-[#f9fdfa] border-b md:border-b-0 md:border-r border-emerald-100 flex flex-col h-auto md:h-full flex-shrink-0 relative z-10">
+          <div className="hidden md:block p-4 border-b border-emerald-100/50 bg-[#f2f9f5]/50">
+            <h3 className="text-[10px] font-black text-emerald-700/60 uppercase tracking-widest truncate">Categories ({categories.length})</h3>
           </div>
-          <div className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar">
+          <div className="flex overflow-x-auto md:flex-col p-2 sm:p-3 md:p-2 gap-1.5 md:gap-1 flex-1 custom-scrollbar bg-white md:bg-transparent">
             {categories.length === 0 ? (
-              <div className="text-center p-6 mt-10">
-                <FolderOpen className="w-10 h-10 text-emerald-200 mx-auto mb-3" />
-                <p className="text-xs font-bold text-emerald-600/50">No categories yet</p>
+              <div className="text-center p-4 md:p-6 mt-2 md:mt-10 w-full">
+                <FolderOpen className="w-8 h-8 md:w-10 md:h-10 text-emerald-200 mx-auto mb-2 sm:mb-3" />
+                <p className="text-[10px] md:text-xs font-bold text-emerald-600/50 whitespace-nowrap">No categories</p>
               </div>
             ) : (
               categories.map(category => (
                 <div 
                   key={category.id} 
                   onClick={() => handleCategoryClick(category.id)}
-                  className={`group flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all ${activeCategoryId === category.id ? 'bg-emerald-100/80 border border-emerald-300 shadow-sm' : 'hover:bg-emerald-50/50 border border-transparent'}`}
+                  className={`group flex items-center justify-between p-2 sm:p-2.5 md:p-3 rounded-xl cursor-pointer transition-all shrink-0 md:shrink border ${activeCategoryId === category.id ? 'bg-emerald-100/80 border-emerald-300 shadow-sm' : 'bg-[#f9fdfa] border-emerald-50 hover:bg-emerald-50/50 hover:border-emerald-100'}`}
                 >
-                  <span className={`font-extrabold text-[15px] tracking-wide ${activeCategoryId === category.id ? 'text-emerald-950' : 'text-emerald-800/70 group-hover:text-emerald-900'}`}>
+                  <span className={`font-extrabold text-[11px] sm:text-[13px] md:text-[15px] tracking-wide whitespace-nowrap md:whitespace-normal pr-2 ${activeCategoryId === category.id ? 'text-emerald-950' : 'text-emerald-800/70 group-hover:text-emerald-900'}`}>
                     {category.name}
                   </span>
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="hidden md:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                     <button 
                       onClick={(e) => { e.stopPropagation(); setDeleteModal({ isOpen: true, type: "category", id: category.id, name: category.name }); }}
                       className="p-1.5 text-emerald-400 hover:text-rose-600 hover:bg-rose-50 rounded-md"
@@ -338,76 +342,77 @@ export default function EnterpriseMenuManager() {
         <main className="flex-1 bg-[#f2f9f5]/60 flex flex-col h-full relative overflow-hidden">
           
           {activeCategoryId && (
-            <div className="bg-[#f9fdfa] border-b border-emerald-100 p-4 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 flex-shrink-0 z-10 shadow-sm">
-              <div>
-                <h2 className="text-3xl font-black text-emerald-950 tracking-tighter">{categories.find(c => c.id === activeCategoryId)?.name}</h2>
-                <p className="text-xs font-bold text-emerald-600/70 mt-0.5">{activeItems.length} items inside</p>
+            <div className="bg-[#f9fdfa] border-b border-emerald-100 p-3 sm:p-4 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4 flex-shrink-0 z-10 shadow-sm">
+              <div className="hidden sm:block">
+                <h2 className="text-2xl sm:text-3xl font-black text-emerald-950 tracking-tighter truncate">{categories.find(c => c.id === activeCategoryId)?.name}</h2>
+                <p className="text-[10px] sm:text-xs font-bold text-emerald-600/70 mt-0.5">{activeItems.length} items</p>
               </div>
 
-              <div className="flex items-center gap-3 w-full sm:w-auto">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
                 <div className="relative w-full sm:w-64">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-400" size={14} />
                   <input 
                     type="text" placeholder="Search items..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2 bg-white border border-emerald-100 rounded-lg text-xs font-bold focus:border-emerald-500 focus:outline-none transition-all shadow-sm"
+                    className="w-full pl-9 pr-3 py-1.5 sm:py-2 bg-white border border-emerald-100 rounded-lg text-[11px] sm:text-xs font-bold focus:border-emerald-500 focus:outline-none transition-all shadow-sm"
                   />
                 </div>
-                <div className="flex bg-emerald-50/50 p-1 rounded-lg border border-emerald-100/50">
-                  <button onClick={() => setFilterType("ALL")} className={`px-3 py-1 rounded-md text-[10px] font-black transition-all ${filterType === "ALL" ? 'bg-white text-emerald-950 shadow-sm' : 'text-emerald-700/60'}`}>All</button>
-                  <button onClick={() => setFilterType("VEG")} className={`px-3 py-1 rounded-md text-[10px] font-black transition-all ${filterType === "VEG" ? 'bg-emerald-100 text-emerald-800 shadow-sm' : 'text-emerald-700/60'}`}>Veg</button>
-                  <button onClick={() => setFilterType("NON_VEG")} className={`px-3 py-1 rounded-md text-[10px] font-black transition-all ${filterType === "NON_VEG" ? 'bg-rose-50 text-rose-700 shadow-sm' : 'text-emerald-700/60'}`}>Non-Veg</button>
+                <div className="flex bg-emerald-50/50 p-1 rounded-lg border border-emerald-100/50 self-start sm:self-auto shrink-0">
+                  <button onClick={() => setFilterType("ALL")} className={`px-2 sm:px-3 py-1 rounded-md text-[9px] sm:text-[10px] font-black transition-all ${filterType === "ALL" ? 'bg-white text-emerald-950 shadow-sm' : 'text-emerald-700/60'}`}>All</button>
+                  <button onClick={() => setFilterType("VEG")} className={`px-2 sm:px-3 py-1 rounded-md text-[9px] sm:text-[10px] font-black transition-all ${filterType === "VEG" ? 'bg-emerald-100 text-emerald-800 shadow-sm' : 'text-emerald-700/60'}`}>Veg</button>
+                  <button onClick={() => setFilterType("NON_VEG")} className={`px-2 sm:px-3 py-1 rounded-md text-[9px] sm:text-[10px] font-black transition-all ${filterType === "NON_VEG" ? 'bg-rose-50 text-rose-700 shadow-sm' : 'text-emerald-700/60'}`}>Non-Veg</button>
                 </div>
               </div>
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto p-4 lg:p-8 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-6 lg:p-8 custom-scrollbar">
             {!activeCategoryId ? (
-              <div className="h-full flex flex-col items-center justify-center text-emerald-800/40">
-                <ChevronRight size={48} className="text-emerald-200 mb-4" />
-                <h3 className="text-lg font-black text-emerald-800/60">Select a category</h3>
-                <p className="text-sm font-medium mt-1">Choose a category from the left sidebar to view its menu items.</p>
+              <div className="h-full flex flex-col items-center justify-center text-emerald-800/40 text-center p-4">
+                <ChevronRight size={48} className="text-emerald-200 mb-2 sm:mb-4" />
+                <h3 className="text-base sm:text-lg font-black text-emerald-800/60">Select a category</h3>
               </div>
             ) : isFetchingItems ? (
               <div className="h-full flex items-center justify-center">
                 <Loader2 className="w-8 h-8 text-emerald-500 animate-spin" />
               </div>
             ) : filteredItems.length === 0 ? (
-              <div className="mt-10 text-center p-12 border-2 border-dashed border-emerald-200 rounded-2xl bg-white/50 max-w-lg mx-auto">
-                <p className="text-emerald-800/70 font-bold text-lg mb-2">No items found.</p>
-                <p className="text-emerald-600/50 text-sm mb-6">Click "Add Food" in the top right to start building your menu.</p>
-                <button onClick={() => openItemModal(null)} className="px-6 py-3 bg-emerald-100 text-emerald-800 rounded-xl font-black text-sm hover:bg-emerald-200 transition-colors">
+              <div className="mt-6 sm:mt-10 text-center p-6 sm:p-12 border-2 border-dashed border-emerald-200 rounded-2xl bg-white/50 max-w-xs sm:max-w-lg mx-auto">
+                <p className="text-emerald-800/70 font-bold text-xs sm:text-lg mb-1 sm:mb-2">No items found.</p>
+                <button onClick={() => openItemModal(null)} className="px-4 sm:px-6 py-2 sm:py-3 mt-3 bg-emerald-100 text-emerald-800 rounded-xl font-black text-[10px] sm:text-sm hover:bg-emerald-200 transition-colors">
                   + Add New Food
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+              // 🚨 COMPACT 2-COLUMN GRID FOR MOBILE
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-4">
                 {filteredItems.map(item => (
                   <div key={item.id} className={`bg-white rounded-xl border ${item.isAvailable ? 'border-emerald-100 hover:border-emerald-300 hover:shadow-md' : 'border-emerald-100/50 bg-[#f2f9f5]/80'} overflow-hidden flex flex-col transition-all group shadow-sm`}>
-                    <div className="h-28 w-full bg-emerald-50 relative overflow-hidden flex-shrink-0 border-b border-emerald-50">
+                    
+                    {/* 🚨 COMPACT SQUARE IMAGE FOR MOBILE (h-20) */}
+                    <div className="h-20 sm:h-32 w-full bg-emerald-50 relative overflow-hidden flex-shrink-0 border-b border-emerald-50">
                       {item.imageUrl ? (
                         <img src={item.imageUrl} alt={item.name} className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${!item.isAvailable && 'grayscale opacity-60'}`} />
                       ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center text-emerald-200 bg-emerald-50/50"><ImageIcon size={28} className="mb-1 opacity-50" /></div>
+                        <div className="w-full h-full flex flex-col items-center justify-center text-emerald-200 bg-emerald-50/50"><ImageIcon size={20} className="sm:w-7 sm:h-7 mb-1 opacity-50" /></div>
                       )}
-                      <div className="absolute top-2 left-2 flex gap-1 z-10">{item.isVeg ? <VegMark /> : <NonVegMark />}</div>
-                      {!item.isAvailable && <div className="absolute top-2 right-2 bg-emerald-950 text-white text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded shadow-md z-10 backdrop-blur-sm">Sold Out</div>}
+                      <div className="absolute top-1.5 left-1.5 flex gap-1 z-10">{item.isVeg ? <VegMark /> : <NonVegMark />}</div>
+                      {!item.isAvailable && <div className="absolute top-1.5 right-1.5 bg-emerald-950 text-white text-[7px] sm:text-[9px] font-black uppercase tracking-widest px-1 sm:px-2 py-0.5 rounded shadow-md z-10 backdrop-blur-sm">Sold Out</div>}
                     </div>
 
-                    <div className="p-3 flex flex-col flex-1">
-                      <div className="flex justify-between items-start gap-2 mb-1.5">
-                        <h3 className={`font-black text-base tracking-tight line-clamp-1 ${!item.isAvailable ? 'text-emerald-900/40 line-through' : 'text-slate-950'}`} title={item.name}>{item.name}</h3>
-                        <span className="font-black text-emerald-950 text-sm bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">₹{item.price}</span>
+                    <div className="p-2 sm:p-3 flex flex-col flex-1">
+                      <div className="flex justify-between items-start gap-1 sm:gap-2 mb-1 sm:mb-1.5">
+                        <h3 className={`font-black text-[11px] sm:text-base tracking-tight line-clamp-2 sm:line-clamp-1 ${!item.isAvailable ? 'text-emerald-900/40 line-through' : 'text-slate-950'}`} title={item.name}>{item.name}</h3>
+                        <span className="font-black text-emerald-950 text-[10px] sm:text-sm bg-emerald-50 px-1.5 sm:px-2 py-0.5 rounded border border-emerald-100 shrink-0">₹{item.price}</span>
                       </div>
-                      <p className="text-[10px] text-emerald-700/60 line-clamp-2 leading-relaxed mb-3 flex-1" title={item.description || ""}>{item.description || "No description."}</p>
+                      <p className="text-[9px] sm:text-xs text-emerald-700/60 line-clamp-2 leading-tight sm:leading-relaxed mb-2 sm:mb-3 flex-1" title={item.description || ""}>{item.description || "No desc"}</p>
 
-                      <div className="flex justify-between items-center pt-2 border-t border-emerald-50">
-                        <button onClick={() => handleQuickToggle(item)} className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold transition-colors ${item.isAvailable ? 'text-emerald-700/60 hover:text-rose-600 hover:bg-rose-50' : 'text-emerald-700 bg-emerald-100 hover:bg-emerald-200'}`}>
-                          {item.isAvailable ? <PowerOff size={12} /> : <Power size={12} />} {item.isAvailable ? 'Sold Out' : 'Available'}
+                      <div className="flex justify-between items-center pt-1.5 sm:pt-2 border-t border-emerald-50">
+                        <button onClick={() => handleQuickToggle(item)} className={`flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded text-[9px] sm:text-[10px] font-bold transition-colors ${item.isAvailable ? 'text-emerald-700/60 hover:text-rose-600 hover:bg-rose-50' : 'text-emerald-700 bg-emerald-100 hover:bg-emerald-200'}`}>
+                          {item.isAvailable ? <PowerOff size={10} /> : <Power size={10} />} <span className="hidden sm:inline">{item.isAvailable ? 'Sold Out' : 'Available'}</span>
                         </button>
-                        <div className="flex gap-1">
-                          <button onClick={() => openItemModal(item)} className="p-1.5 text-emerald-400 hover:text-emerald-600 hover:bg-emerald-100 rounded transition-colors"><Pencil size={14} /></button>
-                          <button onClick={() => setDeleteModal({ isOpen: true, type: "item", id: item.id, name: item.name })} className="p-1.5 text-emerald-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"><Trash2 size={14} /></button>
+                        <div className="flex gap-0.5 sm:gap-1">
+                          <button onClick={() => openItemModal(item)} className="p-1 sm:p-1.5 text-emerald-400 hover:text-emerald-600 hover:bg-emerald-100 rounded transition-colors"><Pencil size={12} /></button>
+                          <button onClick={() => setDeleteModal({ isOpen: true, type: "item", id: item.id, name: item.name })} className="p-1 sm:p-1.5 text-emerald-400 hover:text-rose-600 hover:bg-rose-50 rounded transition-colors"><Trash2 size={12} /></button>
                         </div>
                       </div>
                     </div>
@@ -423,16 +428,16 @@ export default function EnterpriseMenuManager() {
       {isCategoryModalOpen && (
         <div className="fixed inset-0 bg-emerald-950/40 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-emerald-100 animate-slide-up">
-            <div className="p-5 border-b border-emerald-50 flex justify-between items-center bg-[#f9fdfa]">
-              <h2 className="font-black text-xl text-emerald-950">New Category</h2>
-              <button onClick={() => setCategoryModalOpen(false)} className="w-8 h-8 flex items-center justify-center bg-white border border-emerald-100 rounded-full text-emerald-400 hover:text-emerald-800 font-black">&times;</button>
+            <div className="p-4 sm:p-5 border-b border-emerald-50 flex justify-between items-center bg-[#f9fdfa]">
+              <h2 className="font-black text-lg sm:text-xl text-emerald-950">New Category</h2>
+              <button onClick={() => setCategoryModalOpen(false)} className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center bg-white border border-emerald-100 rounded-full text-emerald-400 hover:text-emerald-800 font-black">&times;</button>
             </div>
-            <form onSubmit={handleSaveCategory} className="p-5 space-y-4">
+            <form onSubmit={handleSaveCategory} className="p-4 sm:p-5 space-y-4">
               <div>
                 <label className="block text-[10px] font-black text-emerald-700/60 uppercase mb-1.5">Category Name</label>
-                <input required type="text" placeholder="e.g., Main Course" value={categoryName} onChange={e => setCategoryName(e.target.value)} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-950 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-bold text-sm shadow-inner" />
+                <input required type="text" placeholder="e.g., Main Course" value={categoryName} onChange={e => setCategoryName(e.target.value)} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-950 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-bold text-xs sm:text-sm shadow-inner" />
               </div>
-              <button type="submit" disabled={isSubmitting} className="w-full py-3 bg-emerald-950 text-white rounded-lg font-black hover:bg-black mt-2 transition-transform active:scale-95 shadow-md disabled:opacity-50 uppercase tracking-widest text-xs">
+              <button type="submit" disabled={isSubmitting} className="w-full py-2.5 sm:py-3 bg-emerald-950 text-white rounded-lg font-black hover:bg-black mt-2 transition-transform active:scale-95 shadow-md disabled:opacity-50 uppercase tracking-widest text-[10px] sm:text-xs">
                 {isSubmitting ? "Creating..." : "Create Category ✓"}
               </button>
             </form>
@@ -444,67 +449,66 @@ export default function EnterpriseMenuManager() {
       {isItemModalOpen && (
         <div className="fixed inset-0 bg-emerald-950/40 backdrop-blur-sm z-[60] flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-emerald-100 my-8 animate-slide-up">
-            <div className="p-5 border-b border-emerald-50 flex justify-between items-center bg-[#f9fdfa]">
-              <h2 className="font-black text-xl text-emerald-950 tracking-tight">{editingItem ? "Edit Recipe" : "Add to Menu"}</h2>
-              <button onClick={() => setItemModalOpen(false)} className="w-8 h-8 flex items-center justify-center bg-white border border-emerald-100 rounded-full text-emerald-400 hover:text-emerald-800 font-black shadow-sm">&times;</button>
+            <div className="p-4 sm:p-5 border-b border-emerald-50 flex justify-between items-center bg-[#f9fdfa]">
+              <h2 className="font-black text-lg sm:text-xl text-emerald-950 tracking-tight">{editingItem ? "Edit Recipe" : "Add to Menu"}</h2>
+              <button onClick={() => setItemModalOpen(false)} className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center bg-white border border-emerald-100 rounded-full text-emerald-400 hover:text-emerald-800 font-black shadow-sm">&times;</button>
             </div>
-            <form onSubmit={handleSaveItem} className="p-5 space-y-4">
-              <div className="flex gap-3 mb-1">
+            <form onSubmit={handleSaveItem} className="p-4 sm:p-5 space-y-3 sm:space-y-4">
+              <div className="flex gap-2 sm:gap-3 mb-1">
                 <label className="flex-1 cursor-pointer">
-                  <div className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 transition-all ${formData.isVeg ? 'border-emerald-500 bg-emerald-50 shadow-sm' : 'border-emerald-50 bg-[#f9fdfa] hover:border-emerald-200'}`} onClick={() => setFormData({...formData, isVeg: true})}>
-                    <VegMark /> <span className={`font-black text-xs ${formData.isVeg ? 'text-emerald-700' : 'text-emerald-700/50'}`}>Pure Veg</span>
+                  <div className={`flex items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-2.5 rounded-xl border-2 transition-all ${formData.isVeg ? 'border-emerald-500 bg-emerald-50 shadow-sm' : 'border-emerald-50 bg-[#f9fdfa] hover:border-emerald-200'}`} onClick={() => setFormData({...formData, isVeg: true})}>
+                    <VegMark /> <span className={`font-black text-[10px] sm:text-xs ${formData.isVeg ? 'text-emerald-700' : 'text-emerald-700/50'}`}>Pure Veg</span>
                   </div>
                 </label>
                 <label className="flex-1 cursor-pointer">
-                  <div className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 transition-all ${!formData.isVeg ? 'border-rose-500 bg-rose-50 shadow-sm' : 'border-emerald-50 bg-[#f9fdfa] hover:border-rose-200'}`} onClick={() => setFormData({...formData, isVeg: false})}>
-                    <NonVegMark /> <span className={`font-black text-xs ${!formData.isVeg ? 'text-rose-700' : 'text-emerald-700/50'}`}>Non-Veg</span>
+                  <div className={`flex items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-2.5 rounded-xl border-2 transition-all ${!formData.isVeg ? 'border-rose-500 bg-rose-50 shadow-sm' : 'border-emerald-50 bg-[#f9fdfa] hover:border-rose-200'}`} onClick={() => setFormData({...formData, isVeg: false})}>
+                    <NonVegMark /> <span className={`font-black text-[10px] sm:text-xs ${!formData.isVeg ? 'text-rose-700' : 'text-emerald-700/50'}`}>Non-Veg</span>
                   </div>
                 </label>
               </div>
 
               <div>
-                <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1">Item Name</label>
-                <input required type="text" placeholder="e.g., Butter Naan" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-950 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-bold text-sm shadow-inner" />
+                <label className="block text-[9px] sm:text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1">Item Name</label>
+                <input required type="text" placeholder="e.g., Butter Naan" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-950 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-bold text-xs sm:text-sm shadow-inner" />
               </div>
               
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 <div>
-                  <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1">Price (₹)</label>
-                  <input required type="number" min="0" step="0.01" placeholder="0.00" value={formData.price} onChange={e => setFormData({...formData, price: e.target.value})} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-700 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-black text-sm shadow-inner" />
+                  <label className="block text-[9px] sm:text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1">Price (₹)</label>
+                  <input required type="number" min="0" step="0.01" placeholder="0.00" value={formData.price} onChange={e => setFormData({...formData, price: e.target.value})} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-700 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-black text-xs sm:text-sm shadow-inner" />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1">Category</label>
-                  <select required value={formData.categoryId} onChange={e => setFormData({...formData, categoryId: e.target.value})} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-950 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-bold text-xs appearance-none shadow-inner">
+                  <label className="block text-[9px] sm:text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1">Category</label>
+                  <select required value={formData.categoryId} onChange={e => setFormData({...formData, categoryId: e.target.value})} className="w-full px-2 sm:px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-950 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-bold text-[10px] sm:text-xs appearance-none shadow-inner">
                     {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                 </div>
               </div>
 
-              {/* 🚨 THE NEW ASSET BROWSER BUTTON */}
               <div>
-                <div className="flex justify-between items-end mb-1.5">
-                  <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest">Image URL (Optional)</label>
-                  <button type="button" onClick={openAssetLibrary} className="text-[9px] font-black text-emerald-700 bg-emerald-100 hover:bg-emerald-200 px-2 py-1 rounded flex items-center gap-1 transition-colors shadow-sm">
+                <div className="flex justify-between items-end mb-1">
+                  <label className="block text-[9px] sm:text-[10px] font-black text-emerald-700/60 uppercase tracking-widest">Image URL (Optional)</label>
+                  <button type="button" onClick={openAssetLibrary} className="text-[8px] sm:text-[9px] font-black text-emerald-700 bg-emerald-100 hover:bg-emerald-200 px-1.5 sm:px-2 py-1 rounded flex items-center gap-1 transition-colors shadow-sm">
                     <Library size={10}/> Browse Global Library
                   </button>
                 </div>
-                <input type="url" placeholder="https://example.com/image.jpg" value={formData.imageUrl} onChange={e => setFormData({...formData, imageUrl: e.target.value})} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-800 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors text-[10px] font-mono shadow-inner" />
+                <input type="url" placeholder="https://example.com/image.jpg" value={formData.imageUrl} onChange={e => setFormData({...formData, imageUrl: e.target.value})} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-800 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors text-[9px] sm:text-[10px] font-mono shadow-inner" />
               </div>
               
               <div>
-                <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1">Description (Optional)</label>
-                <textarea rows={2} placeholder="A short description..." value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-950 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-medium text-xs resize-none shadow-inner" />
+                <label className="block text-[9px] sm:text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1">Description (Optional)</label>
+                <textarea rows={2} placeholder="A short description..." value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-950 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-medium text-[10px] sm:text-xs resize-none shadow-inner" />
               </div>
 
-              <label className="flex items-center gap-3 p-3 bg-[#f9fdfa] rounded-xl border border-emerald-100 cursor-pointer hover:bg-white transition-colors shadow-sm">
-                <input type="checkbox" checked={formData.isAvailable} onChange={(e) => setFormData({...formData, isAvailable: e.target.checked})} className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-gray-300" />
+              <label className="flex items-center gap-2 sm:gap-3 p-2 sm:p-3 bg-[#f9fdfa] rounded-xl border border-emerald-100 cursor-pointer hover:bg-white transition-colors shadow-sm">
+                <input type="checkbox" checked={formData.isAvailable} onChange={(e) => setFormData({...formData, isAvailable: e.target.checked})} className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded text-emerald-600 focus:ring-emerald-500 border-gray-300" />
                 <div>
-                  <p className="text-xs font-black text-emerald-950 leading-none">Item is Available</p>
-                  <p className="text-[9px] font-bold text-emerald-700/60 uppercase tracking-widest mt-0.5">Uncheck for "Sold Out"</p>
+                  <p className="text-[10px] sm:text-xs font-black text-emerald-950 leading-none">Item is Available</p>
+                  <p className="text-[8px] sm:text-[9px] font-bold text-emerald-700/60 uppercase tracking-widest mt-0.5">Uncheck for "Sold Out"</p>
                 </div>
               </label>
               
-              <button type="submit" disabled={isSubmitting} className="w-full py-3 bg-emerald-600 text-white rounded-xl font-black hover:bg-emerald-700 mt-2 transition-transform active:scale-95 shadow-md shadow-emerald-500/20 disabled:opacity-50 uppercase tracking-widest text-sm">
+              <button type="submit" disabled={isSubmitting} className="w-full py-2.5 sm:py-3 bg-emerald-600 text-white rounded-xl font-black hover:bg-emerald-700 mt-2 transition-transform active:scale-95 shadow-md shadow-emerald-500/20 disabled:opacity-50 uppercase tracking-widest text-[10px] sm:text-sm">
                 {isSubmitting ? "Saving..." : (editingItem ? "Update Item ✓" : "Add to Menu 🍽️")}
               </button>
             </form>
@@ -512,94 +516,93 @@ export default function EnterpriseMenuManager() {
         </div>
       )}
 
-      {/* --- 🚨 THE GLOBAL ASSET LIBRARY MODAL (Floats above item modal) --- */}
+      {/* --- 🚨 PERFECTLY SQUARE GLOBAL ASSET LIBRARY MODAL --- */}
       {isAssetLibraryOpen && (
-        <div className="fixed inset-0 bg-emerald-950/80 backdrop-blur-md z-[80] flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-[#f8faf9] rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col border border-emerald-200 animate-slide-up">
+        <div className="fixed inset-0 bg-emerald-950/80 backdrop-blur-md z-[80] flex items-center justify-center p-3 sm:p-4 animate-fade-in">
+          <div className="bg-[#f8faf9] rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col border border-emerald-200 animate-slide-up">
             
-            {/* Header */}
-            <div className="p-5 sm:p-6 border-b border-emerald-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white">
+            <div className="p-3 sm:p-5 border-b border-emerald-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 bg-white">
               <div>
-                <h2 className="font-black text-xl text-emerald-950 flex items-center gap-2"><Library size={20} className="text-emerald-500"/> Global Image Library</h2>
-                <p className="text-[10px] font-bold text-emerald-600/60 uppercase tracking-widest mt-1">Select an HQ-approved image for your menu</p>
+                <h2 className="font-black text-base sm:text-xl text-emerald-950 flex items-center gap-1.5 sm:gap-2"><Library size={16} className="text-emerald-500"/> Global Image Library</h2>
+                <p className="text-[8px] sm:text-[10px] font-bold text-emerald-600/60 uppercase tracking-widest mt-0.5 sm:mt-1">Select an HQ-approved image</p>
               </div>
-              <div className="flex items-center gap-3 w-full sm:w-auto">
-                <div className="relative flex-1 sm:w-64">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-400" size={14} />
-                  <input type="text" placeholder="Search burgers, drinks..." value={assetSearch} onChange={(e) => setAssetSearch(e.target.value)} className="w-full pl-9 pr-3 py-2 bg-[#f9fdfa] border border-emerald-100 rounded-lg text-xs font-bold focus:border-emerald-500 focus:bg-white focus:outline-none transition-all shadow-inner" />
+              <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-56">
+                  <Search className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 text-emerald-400" size={12} />
+                  <input type="text" placeholder="Search..." value={assetSearch} onChange={(e) => setAssetSearch(e.target.value)} className="w-full pl-7 sm:pl-9 pr-2 sm:pr-3 py-1.5 sm:py-2 bg-[#f9fdfa] border border-emerald-100 rounded-lg text-[10px] sm:text-xs font-bold focus:border-emerald-500 focus:bg-white focus:outline-none transition-all shadow-inner" />
                 </div>
-                <button onClick={() => setIsAssetLibraryOpen(false)} className="w-9 h-9 flex items-center justify-center bg-white border border-emerald-100 rounded-full text-emerald-500 hover:text-emerald-800 hover:bg-emerald-50 font-black shrink-0">&times;</button>
+                <button onClick={() => setIsAssetLibraryOpen(false)} className="w-7 h-7 sm:w-9 sm:h-9 flex items-center justify-center bg-white border border-emerald-100 rounded-full text-emerald-500 hover:text-emerald-800 hover:bg-emerald-50 font-black shrink-0">&times;</button>
               </div>
             </div>
 
-            {/* Category Pills */}
-            <div className="bg-white px-5 py-3 border-b border-emerald-50 flex gap-2 overflow-x-auto custom-scrollbar">
+            <div className="bg-white px-3 sm:px-5 py-2 sm:py-3 border-b border-emerald-50 flex gap-1.5 sm:gap-2 overflow-x-auto custom-scrollbar">
               {assetCategories.map(cat => (
                 <button 
                   key={cat} onClick={() => setAssetCategoryFilter(cat)}
-                  className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-colors ${assetCategoryFilter === cat ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/30' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
+                  className={`px-3 sm:px-4 py-1 sm:py-1.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-colors ${assetCategoryFilter === cat ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/30' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
                 >
                   {cat}
                 </button>
               ))}
             </div>
 
-            {/* Asset Grid */}
-            <div className="flex-1 overflow-y-auto p-5 custom-scrollbar bg-[#f2f9f5]/50">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5 custom-scrollbar bg-[#f2f9f5]/50">
               {isLoadingAssets ? (
-                <div className="flex flex-col items-center justify-center h-40">
-                  <Loader2 className="w-8 h-8 text-emerald-500 animate-spin mb-3" />
-                  <p className="text-[10px] font-black text-emerald-700/50 uppercase tracking-widest">Connecting to HQ...</p>
+                <div className="flex flex-col items-center justify-center h-32 sm:h-40">
+                  <Loader2 className="w-6 h-6 sm:w-8 sm:h-8 text-emerald-500 animate-spin mb-2 sm:mb-3" />
+                  <p className="text-[9px] sm:text-[10px] font-black text-emerald-700/50 uppercase tracking-widest">Connecting...</p>
                 </div>
-              ) : filteredAssets.length === 0 ? (
-                <div className="text-center p-12 mt-4 bg-white rounded-2xl border border-emerald-100 max-w-md mx-auto">
-                  <ImageIcon size={48} className="mx-auto text-emerald-200 mb-3"/>
-                  <h3 className="text-lg font-black text-emerald-950 mb-1">No matches found</h3>
-                  <p className="text-xs text-emerald-600/70 font-medium">Try searching for a different food item or category.</p>
+              ) : globalAssets.length === 0 ? (
+                <div className="text-center p-8 sm:p-12 mt-4 bg-white rounded-xl sm:rounded-2xl border border-emerald-100 max-w-sm sm:max-w-md mx-auto">
+                  <ImageIcon size={36} className="mx-auto text-emerald-200 mb-2 sm:mb-3"/>
+                  <h3 className="text-sm sm:text-lg font-black text-emerald-950 mb-1">No matches found</h3>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                  {filteredAssets.map(asset => (
-                    <div 
-                      key={asset.id} 
-                      onClick={() => selectAsset(asset.imageUrl)}
-                      className="group bg-white border border-emerald-100 rounded-xl overflow-hidden cursor-pointer hover:border-emerald-400 hover:shadow-lg hover:shadow-emerald-500/10 transition-all flex flex-col"
-                    >
-                      <div className="h-28 w-full bg-emerald-50 overflow-hidden relative">
-                        <div className="absolute inset-0 bg-emerald-900/60 opacity-0 group-hover:opacity-100 transition-opacity z-10 flex items-center justify-center backdrop-blur-[2px]">
-                          <span className="bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg">Select Image</span>
+                <>
+                  {/* 🚨 PERFECT ASPECT-SQUARE GRID: 3 columns on phone, up to 6 on big screens */}
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
+                    {filteredAssets.map(asset => (
+                      <div 
+                        key={asset.id} 
+                        onClick={() => selectAsset(asset.imageUrl)}
+                        className="group bg-white border border-emerald-100 rounded-lg overflow-hidden cursor-pointer hover:border-emerald-400 flex flex-col shadow-sm"
+                      >
+                        {/* aspect-square guarantees a perfectly tiny box */}
+                        <div className="aspect-square w-full bg-emerald-50 relative overflow-hidden">
+                          <div className="absolute inset-0 bg-emerald-900/60 opacity-0 group-hover:opacity-100 transition-opacity z-10 flex items-center justify-center backdrop-blur-[1px]">
+                            <span className="bg-emerald-500 text-white text-[8px] sm:text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded">Select</span>
+                          </div>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={asset.imageUrl} alt={asset.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" onError={(e) => e.currentTarget.src = 'https://via.placeholder.com/300x300?text=Err'} />
                         </div>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={asset.imageUrl} alt={asset.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onError={(e) => e.currentTarget.src = 'https://via.placeholder.com/300x300?text=Invalid'} />
+                        <div className="p-1 sm:p-1.5 text-center bg-white border-t border-emerald-50">
+                          <h3 className="text-[8px] sm:text-[9px] font-black text-emerald-950 truncate" title={asset.name}>{asset.name}</h3>
+                        </div>
                       </div>
-                      <div className="p-3 text-center bg-white border-t border-emerald-50">
-                        <h3 className="text-xs font-black text-emerald-950 truncate" title={asset.name}>{asset.name}</h3>
-                        <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest mt-0.5">{asset.category}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* --- THE BEAUTIFUL RED DELETE MODAL --- */}
+      {/* --- DELETE MODAL --- */}
       {deleteModal.isOpen && (
         <div className="fixed inset-0 bg-emerald-950/60 backdrop-blur-sm z-[70] flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden border border-rose-100 animate-slide-up">
-            <div className="p-6 text-center">
-              <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-rose-100"><AlertOctagon size={32} /></div>
-              <h2 className="font-black text-2xl text-slate-900 mb-2">Are you sure?</h2>
-              <p className="text-sm font-medium text-slate-500 leading-relaxed mb-6">
+            <div className="p-5 sm:p-6 text-center">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4 border-4 border-rose-100"><AlertOctagon size={28} className="sm:w-8 sm:h-8" /></div>
+              <h2 className="font-black text-xl sm:text-2xl text-slate-900 mb-1 sm:mb-2">Are you sure?</h2>
+              <p className="text-[10px] sm:text-sm font-medium text-slate-500 leading-relaxed mb-4 sm:mb-6">
                 You are about to delete <strong className="text-slate-800">"{deleteModal.name}"</strong>. 
                 {deleteModal.type === "category" && " This will also permanently delete all food items inside it!"}
                 <br/>This action cannot be undone.
               </p>
-              <div className="flex gap-3">
-                <button onClick={() => setDeleteModal({ isOpen: false, type: null, id: "", name: "" })} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-colors text-sm">Cancel</button>
-                <button onClick={executeDelete} disabled={isSubmitting} className="flex-1 py-3 bg-rose-600 text-white rounded-xl font-black hover:bg-rose-700 transition-transform active:scale-95 shadow-md shadow-rose-500/20 disabled:opacity-50 text-sm">
+              <div className="flex gap-2 sm:gap-3">
+                <button onClick={() => setDeleteModal({ isOpen: false, type: null, id: "", name: "" })} className="flex-1 py-2.5 sm:py-3 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200 transition-colors text-[10px] sm:text-sm">Cancel</button>
+                <button onClick={executeDelete} disabled={isSubmitting} className="flex-1 py-2.5 sm:py-3 bg-rose-600 text-white rounded-xl font-black hover:bg-rose-700 transition-transform active:scale-95 shadow-md shadow-rose-500/20 disabled:opacity-50 text-[10px] sm:text-sm">
                   {isSubmitting ? "Deleting..." : "Yes, Delete!"}
                 </button>
               </div>
@@ -609,7 +612,7 @@ export default function EnterpriseMenuManager() {
       )}
 
       <style dangerouslySetInnerHTML={{__html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #a7f3d0; border-radius: 10px; }
         .custom-scrollbar:hover::-webkit-scrollbar-thumb { background: #34d399; }
