@@ -12,6 +12,7 @@ export default function MenuScreen({
   addToCart, removeFromCart, setCheckoutPhase, customerStats, pastOrders, getDisplayPrice, getOriginalCrossedOutPrice, themePrimary, themeBg, itemsCache
 }: any) {
 
+  // 🚨 UI STATE FOR CAMPAIGNS MODAL
   const [isSpecialsModalOpen, setIsSpecialsModalOpen] = useState(false);
 
   // Combine Heroes, Chef Specials, and Flash Deals into one master array, removing duplicates
@@ -114,13 +115,13 @@ export default function MenuScreen({
                         <div key={item.id} className="snap-start shrink-0 w-[140px] md:w-[160px] bg-white rounded-2xl border border-slate-200 shadow-[0_2px_10px_rgba(0,0,0,0.04)] overflow-hidden flex flex-col relative active:scale-[0.98] hover:shadow-lg transition-all">
                           
                           {isFlash && marketing?.settings?.flashDealDiscount ? (
-                            <div className="absolute top-0 right-0 bg-gradient-to-l from-orange-500 to-rose-500 text-white text-[8px] md:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-lg z-20 shadow-md animate-pulse flex items-center gap-1">
+                            <div className="absolute top-0 right-0 bg-gradient-to-l from-orange-500 to-rose-500 text-white text-[7px] md:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-lg z-20 shadow-md animate-pulse flex items-center gap-1">
                               <Zap size={10} className="fill-white"/> {marketing.settings.flashDealDiscount}% OFF
                             </div>
                           ) : item.promotionLabel ? (
-                            <div className="absolute top-0 right-0 bg-gradient-to-l from-blue-500 to-indigo-600 text-white text-[8px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-lg z-20 shadow-md">{item.promotionLabel}</div>
+                            <div className="absolute top-0 right-0 bg-gradient-to-l from-blue-500 to-indigo-600 text-white text-[7px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-lg z-20 shadow-md">{item.promotionLabel}</div>
                           ) : item.isHero && (
-                            <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-400 to-orange-500 text-white text-[8px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-lg z-20 shadow-md flex items-center gap-1"><Star size={8} className="fill-white"/> Hero</div>
+                            <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-400 to-orange-500 text-white text-[7px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-lg z-20 shadow-md flex items-center gap-1"><Star size={8} className="fill-white"/> Hero</div>
                           )}
 
                           <div className="h-[90px] md:h-[110px] w-full bg-slate-50 relative">
@@ -130,10 +131,10 @@ export default function MenuScreen({
                           
                           <div className="p-2.5 flex flex-col flex-1 justify-between bg-slate-50/50">
                             <h3 className="text-[11px] md:text-[13px] font-black leading-tight text-slate-800 line-clamp-2 mb-2">{item.name}</h3>
-                            <div className="flex flex-col gap-1.5 mt-auto border-t border-slate-200/50 pt-2">
-                              <div className="flex items-end gap-1.5">
-                                <span className={`font-black text-[14px] md:text-[16px] leading-none ${isFlash ? 'text-rose-600' : 'text-slate-900'}`}>₹{getDisplayPrice(item, false)}</span>
-                                {getOriginalCrossedOutPrice(item, false) && <span className="text-[9px] text-rose-400 line-through font-black leading-none mb-[1px]">₹{getOriginalCrossedOutPrice(item, false)}</span>}
+                            <div className="flex flex-col gap-1.5 mt-auto border-t border-slate-200/50 pt-1.5">
+                              <div className="flex items-end gap-1">
+                                <span className={`font-black text-[13px] md:text-[15px] leading-none ${isFlash ? 'text-rose-600' : 'text-slate-900'}`}>₹{getDisplayPrice(item, false)}</span>
+                                {getOriginalCrossedOutPrice(item, false) && <span className="text-[8px] text-slate-400 line-through font-bold leading-none mb-[1px]">₹{getOriginalCrossedOutPrice(item, false)}</span>}
                               </div>
                               <div className="w-full"><CartControls item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} themePrimary={themePrimary} isComboContext={false} compact /></div>
                             </div>
@@ -218,8 +219,9 @@ export default function MenuScreen({
                                 <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} isFlash={flashDealItems?.some((f:any)=>f.id===item.id)} flashDiscount={marketing?.settings?.flashDealDiscount}/>
                               ))}
                             </div>
+                            {/* 🚨 TYPESCRIPT FIX APPLIED HERE: (prev: number) */}
                             {!isExpanded && hiddenCount > 0 && (
-                              <button onClick={() => setVisibleCount(prev => prev + 12)} className="w-full md:max-w-xs mx-auto mt-6 py-3 bg-white border border-slate-200 text-slate-600 font-black text-[10px] uppercase tracking-widest rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm hover:shadow-md">
+                              <button onClick={() => setVisibleCount((prev: number) => prev + 12)} className="w-full md:max-w-xs mx-auto mt-6 py-3 bg-white border border-slate-200 text-slate-600 font-black text-[10px] uppercase tracking-widest rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm hover:shadow-md">
                                 <ChevronDown size={14}/> Show {hiddenCount} More
                               </button>
                             )}
@@ -233,63 +235,37 @@ export default function MenuScreen({
             </div>
           </div>
         ) : (
-          
-          /* 🚨 RESTORED AND FULLY FIXED PAST ORDERS TAB */
           <div className="flex-1 overflow-y-auto p-4 lg:p-8 bg-[#fafafa] custom-scrollbar pb-[100px] w-full">
-             <div className="max-w-2xl mx-auto w-full">
-                <h2 className="text-xl font-black text-slate-900 mb-6 flex items-center gap-2"><Receipt size={20}/> Past Orders</h2>
-                
-                {marketing?.loyalty?.isActive && (
-                  <div className="bg-gradient-to-r from-amber-100 to-orange-100 border border-amber-300/50 rounded-3xl p-6 mb-8 flex justify-between items-center shadow-md cursor-pointer hover:shadow-lg transition-all active:scale-[0.98]" onClick={() => setIsVipModalOpen(true)}>
-                     <div>
-                       <p className="text-[10px] font-black text-amber-900/60 uppercase tracking-widest mb-1.5 flex items-center gap-1.5"><Star size={14} className="fill-amber-500 text-amber-500"/> VIP Status</p>
-                       <p className="text-xl font-black text-slate-900 tracking-tight">{customerStats.visits} / {marketing.loyalty.targetVisits} visits</p>
-                     </div>
-                     <div className="w-12 h-12 bg-white/80 backdrop-blur-sm rounded-full flex items-center justify-center shadow-sm border border-amber-200">
-                       <ChevronRight size={20} className="text-amber-600"/>
-                     </div>
+            <div className="max-w-2xl mx-auto w-full">
+              <h2 className="text-xl font-black text-slate-900 mb-6 flex items-center gap-2"><Receipt size={20}/> Past Orders</h2>
+              {pastOrders.map((order: any) => (
+                <div key={order.id} className="bg-white p-5 rounded-[1.5rem] shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-200 mb-4">
+                  <div className="flex justify-between items-center mb-4 border-b border-slate-50 pb-3">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{new Date(order.createdAt).toLocaleDateString('en-IN', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span>
+                    <span className="text-[9px] font-black uppercase bg-slate-100 px-2.5 py-1 rounded-md text-slate-600">{order.status}</span>
                   </div>
-                )}
-
-                {pastOrders.length === 0 ? (
-                  <p className="text-sm text-slate-400 font-bold text-center mt-12 bg-white py-12 rounded-3xl border border-slate-200 border-dashed">No orders yet.</p>
-                ) : (
-                  <div className="space-y-4">
-                    {pastOrders.map((order: any) => (
-                      <div key={order.id} className="bg-white p-5 rounded-[1.5rem] shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-200 hover:shadow-md transition-shadow mb-4">
-                        <div className="flex justify-between items-center mb-4 border-b border-slate-50 pb-3">
-                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{new Date(order.createdAt).toLocaleDateString('en-IN', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span>
-                          <span className="text-[9px] font-black uppercase bg-slate-100 px-2.5 py-1 rounded-md text-slate-600">{order.status}</span>
-                        </div>
-                        <div className="space-y-3 mb-5">
-                          {order.items?.map((oi: any) => (
-                            <div key={oi.id} className="flex justify-between text-xs text-slate-800 font-bold">
-                              <span><span className="text-emerald-600 mr-2">{oi.quantity}x</span> {oi.menuItem?.name}</span>
-                              <span>₹{(oi.menuItem?.price || 0) * oi.quantity}</span>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="flex justify-between items-center pt-4 border-t border-slate-100">
-                          <div className="flex flex-col">
-                            <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Total Paid</span>
-                            <span className="text-base font-black text-slate-900">₹{order.totalAmount}</span>
-                          </div>
-                          <button onClick={() => {
-                            if (order.items) {
-                              order.items.forEach((oi: any) => { 
-                                if(oi.menuItem?.isAvailable) {
-                                  for(let i=0; i < oi.quantity; i++) addToCart(oi.menuItem, false);
-                                }
-                              });
-                            }
-                            setActiveTab("MENU");
-                          }} className="text-[10px] font-black bg-slate-900 text-white px-5 py-2.5 rounded-xl uppercase tracking-widest active:scale-95 transition-all shadow-md">Reorder</button>
-                        </div>
+                  <div className="space-y-2 mb-5">
+                    {order.items?.map((oi: any) => (
+                      <div key={oi.id} className="flex justify-between text-xs text-slate-800 font-bold">
+                        <span><span className="text-emerald-600 mr-2">{oi.quantity}x</span> {oi.menuItem?.name}</span>
+                        <span>₹{(oi.menuItem?.price || 0) * oi.quantity}</span>
                       </div>
                     ))}
                   </div>
-                )}
-             </div>
+                  <div className="flex justify-between items-center pt-3 border-t border-slate-100">
+                    <div className="flex flex-col">
+                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total Paid</span>
+                      <span className="text-base font-black text-slate-900">₹{order.totalAmount}</span>
+                    </div>
+                    <button onClick={() => {
+                      const newCart = {...cart};
+                      if (order.items) order.items.forEach((oi: any) => { if(oi.menuItem?.isAvailable) newCart[oi.menuItem.id] = { item: oi.menuItem, pricePaid: getDisplayPrice(oi.menuItem), quantity: (newCart[oi.menuItem.id]?.quantity || 0) + oi.quantity }; });
+                      setCart(newCart); setActiveTab("MENU");
+                    }} className="text-[9px] font-black bg-slate-900 text-white px-5 py-2.5 rounded-xl uppercase tracking-widest active:scale-95 transition-all shadow-md">Reorder</button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -343,19 +319,19 @@ export default function MenuScreen({
         </div>
       </div>
 
-      {/* 🚨 MOBILE FLOATING CART (Guaranteed Visibility & Glow) */}
+      {/* MOBILE FLOATING CART */}
       {totalItems > 0 && activeTab === "MENU" && (
-        <div className="lg:hidden fixed bottom-[85px] left-4 right-4 z-[100] animate-slide-up">
-          <div className="flex justify-between items-center bg-white/90 backdrop-blur-xl border border-slate-200 shadow-[0_10px_40px_rgba(0,0,0,0.1)] text-slate-900 p-2.5 pl-5 rounded-full">
+        <div className="lg:hidden fixed bottom-[70px] left-3 right-3 z-40 animate-slide-up">
+          <div className="flex justify-between items-center bg-[#0f172a] text-white p-2 pl-4 rounded-[1.5rem] shadow-[0_10px_40px_rgba(0,0,0,0.3)] backdrop-blur-xl border border-white/10">
             <div className="flex flex-col">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{totalItems} Item{totalItems > 1 ? 's' : ''}</span>
-              <span className="text-sm font-black tracking-tight mt-0.5">₹{subtotalToPay} <span className="text-[8px] font-normal opacity-60 ml-0.5">+Taxes</span></span>
+              <span className="text-[9px] font-black uppercase tracking-widest text-emerald-400">{totalItems} Item{totalItems > 1 ? 's' : ''}</span>
+              <span className="text-sm font-black tracking-tight mt-0.5">₹{subtotalToPay}</span>
             </div>
             <button onClick={() => {
               if (!tableNumber) return alert("Please scan QR on table to order.");
               setCheckoutPhase("PAYMENT");
-            }} className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white px-6 py-3 rounded-full font-black text-[11px] active:scale-95 transition-all tracking-widest uppercase flex items-center gap-1.5 shadow-lg shadow-emerald-500/30">
-              View Cart <ChevronRight size={14}/>
+            }} className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white px-5 py-3 rounded-2xl font-black text-[10px] active:scale-95 transition-all tracking-widest uppercase flex items-center gap-1 shadow-lg shadow-emerald-500/30">
+              Checkout <ChevronRight size={14}/>
             </button>
           </div>
         </div>
