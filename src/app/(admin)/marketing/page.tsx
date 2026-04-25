@@ -89,6 +89,12 @@ export default function MarketingDashboard() {
   const calculatedComboBasePrice = baseItemPrice + comboAdditionsSum;
 
   const pushItemCampaign = async () => {
+    // 🚨 FORM VALIDATION: Block saving if discount price is completely empty
+    if (draftItem.discountPrice === null || draftItem.discountPrice === "" || draftItem.discountPrice === undefined) {
+      toast.error("Please add an override discount value here!");
+      return;
+    }
+
     setSavingSection('UPDATE_ITEMS');
     
     let promoText = draftItem.promotionText;
@@ -155,6 +161,24 @@ export default function MarketingDashboard() {
   };
 
   const pushSettings = async (action: string, payload: any) => {
+    // 🚨 FORM VALIDATION: Block saving if fields are empty
+    if (action === 'UPDATE_SETTINGS' && payload.flashDealActive) {
+      if (!payload.flashDealDiscount || payload.flashDealDiscount <= 0) {
+        toast.error("Please set a flash deal discount percentage!");
+        return;
+      }
+    }
+    if (action === 'UPDATE_LOYALTY' && payload.isActive) {
+      if (payload.rewardType === 'COUPON' && (!payload.couponCode || payload.couponCode.trim() === "")) {
+        toast.error("Please set a coupon value here!");
+        return;
+      }
+      if (payload.rewardType !== 'COUPON' && (!payload.rewardValue || payload.rewardValue <= 0)) {
+        toast.error("Please set a reward value here!");
+        return;
+      }
+    }
+
     setSavingSection(action);
     try {
       const res = await fetch(`${BACKEND_URL}/api/marketing`, { 
@@ -351,7 +375,7 @@ export default function MarketingDashboard() {
           </div>
         )}
 
-        {/* TAB 2 & 3 (Unchanged logic, just keeping the loader UI smooth) */}
+        {/* TAB 2: GLOBAL RULES */}
         {activeTab === "GLOBAL RULES" && (
           <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 animate-fade-in pb-10">
              
