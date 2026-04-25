@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { Megaphone, Percent, Gift, Search, ArrowLeft, Star, Clock, Tag, Plus, Check, Image as ImageIcon } from "lucide-react";
+import { Megaphone, Percent, Gift, Search, ArrowLeft, Star, Clock, Tag, Plus, Check, Image as ImageIcon, Flame, Trash2, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
@@ -12,21 +12,19 @@ export default function MarketingDashboard() {
   const router = useRouter();
   const [hotelId, setHotelId] = useState<string | null>(null);
   
-  // Data States
   const [items, setItems] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loyalty, setLoyalty] = useState<any>(null);
   const [settings, setSettings] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   
-  // UI States
   const [activeTab, setActiveTab] = useState("CAMPAIGNS");
   const [savingSection, setSavingSection] = useState<string | null>(null);
 
-  // Campaign Editor States
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [draftItem, setDraftItem] = useState<any>(null);
-  
-  // Universal Modal States
+  const [comboAdditions, setComboAdditions] = useState<string[]>([]);
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"CHANGE_BASE" | "COMBO_ADDONS" | "FLASH_ITEMS">("CHANGE_BASE");
   const [tempSelectedIds, setTempSelectedIds] = useState<string[]>([]);
@@ -113,6 +111,35 @@ export default function MarketingDashboard() {
     } finally { setSavingSection(null); }
   };
 
+  // 🚨 NEW FUNCTION: Admin can instantly kill any campaign!
+  const stopCampaign = async (item: any) => {
+    if (!confirm(`Are you sure you want to remove the campaign for ${item.name}?`)) return;
+    
+    const payloadItem = {
+      ...item,
+      promotionLabel: "",
+      promotionText: "",
+      comboItemIds: "",
+      comboBasePrice: 0,
+      isHero: false,
+      discountPrice: null
+    };
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/marketing`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: 'UPDATE_ITEMS', hotelId, payload: [payloadItem] })
+      });
+      if (res.ok) {
+        toast.success(`${item.name} campaign stopped!`);
+        if (draftItem?.id === item.id) {
+          setDraftItem({ ...draftItem, promotionLabel: "", promotionText: "", comboItemIds: "", comboBasePrice: 0, isHero: false, discountPrice: "" });
+        }
+        await fetchData(hotelId!);
+      } else toast.error("Failed to stop campaign");
+    } catch(e) {}
+  };
+
   const pushSettings = async (action: string, payload: any) => {
     setSavingSection(action);
     try {
@@ -152,7 +179,7 @@ export default function MarketingDashboard() {
 
   if (isLoading || !settings) return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[#f2f9f5]">
-      <div className="w-10 h-10 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mb-4"></div>
+      <Loader2 className="w-12 h-12 text-emerald-600 animate-spin mb-4" />
       <p className="text-emerald-700 font-bold uppercase tracking-widest text-[10px] animate-pulse">Loading Growth Engine...</p>
     </div>
   );
@@ -161,10 +188,12 @@ export default function MarketingDashboard() {
     (modalCat === "ALL" || i.categoryId === modalCat) && i.name.toLowerCase().includes(modalSearch.toLowerCase())
   );
 
+  // Filter items that have an active campaign
+  const activeCampaignItems = items.filter(i => i.isHero || i.promotionLabel);
+
   return (
     <div className="h-screen bg-[#f2f9f5] flex flex-col overflow-hidden font-sans">
       
-      {/* HEADER */}
       <header className="h-16 flex-shrink-0 bg-[#f9fdfa] border-b border-emerald-100 shadow-sm flex items-center px-4 sm:px-6 z-20">
         <button onClick={() => router.push("/dashboard")} className="w-8 h-8 sm:w-10 sm:h-10 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg flex items-center justify-center transition-colors font-black shrink-0 mr-3 sm:mr-4">
           <ArrowLeft size={16} />
@@ -172,7 +201,6 @@ export default function MarketingDashboard() {
         <h1 className="font-black text-lg sm:text-xl text-emerald-950 tracking-tight truncate">Growth Engine</h1>
       </header>
 
-      {/* TABS */}
       <div className="bg-white border-b border-emerald-50 px-4 sm:px-6 py-2 sm:py-3 flex gap-2 overflow-x-auto custom-scrollbar flex-shrink-0 z-10">
         {[
           { id: "CAMPAIGNS", icon: Megaphone, label: "Item Campaigns" },
@@ -196,129 +224,148 @@ export default function MarketingDashboard() {
         
         {/* TAB 1: CAMPAIGNS */}
         {activeTab === "CAMPAIGNS" && draftItem && (
-          <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-emerald-100 p-4 sm:p-6 lg:p-8 shadow-sm relative overflow-hidden animate-fade-in">
+          <div className="max-w-4xl mx-auto space-y-6">
             
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 border-b border-emerald-50 pb-5 gap-4">
-              <div>
-                <p className="text-[10px] font-black text-emerald-600/60 uppercase tracking-widest mb-1">Currently Editing</p>
-                <div className="flex items-center gap-3">
-                  <h2 className="text-xl sm:text-2xl font-black text-emerald-950 tracking-tight">{draftItem.name}</h2>
-                  <button onClick={() => openModal("CHANGE_BASE")} className="bg-emerald-50 text-emerald-700 border border-emerald-100 hover:bg-emerald-100 px-3 py-1 rounded-md text-[10px] font-bold transition-colors">Change Item</button>
+            {/* The Campaign Builder */}
+            <div className="bg-white rounded-2xl border border-emerald-100 p-4 sm:p-6 lg:p-8 shadow-sm relative overflow-hidden animate-fade-in">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 border-b border-emerald-50 pb-5 gap-4">
+                <div>
+                  <p className="text-[10px] font-black text-emerald-600/60 uppercase tracking-widest mb-1">Create Campaign</p>
+                  <div className="flex items-center gap-3">
+                    <h2 className="text-xl sm:text-2xl font-black text-emerald-950 tracking-tight">{draftItem.name}</h2>
+                    <button onClick={() => openModal("CHANGE_BASE")} className="bg-emerald-50 text-emerald-700 border border-emerald-100 hover:bg-emerald-100 px-3 py-1 rounded-md text-[10px] font-bold transition-colors">Change Item</button>
+                  </div>
+                  <div className="flex items-center gap-2 mt-2 flex-wrap">
+                    <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md uppercase tracking-widest">Base: ₹{draftItem.price}</span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 mt-2 flex-wrap">
-                  <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md uppercase tracking-widest">Base: ₹{draftItem.price}</span>
-                  <span className="text-[10px] text-rose-700 font-bold bg-rose-50 border border-rose-100 px-2 py-0.5 rounded-md uppercase tracking-widest">Sold: {draftItem.totalSold}</span>
-                </div>
-              </div>
-              <button onClick={pushItemCampaign} disabled={savingSection === 'UPDATE_ITEMS'} className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-transform active:scale-95 shadow-md shadow-emerald-500/20 disabled:opacity-50">
-                {savingSection === 'UPDATE_ITEMS' ? "Saving..." : "Save Campaign ✓"}
-              </button>
-            </div>
-
-            <div className="mb-6">
-              <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-2.5">Display Strategy Badge</label>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-                {[
-                  { label: "Bestseller", id: "Bestseller", color: "blue" },
-                  { label: "Hero Product", isHero: true, color: "amber" },
-                  { label: "Combo Deal", id: "Combo Deal", color: "purple" },
-                  { label: "Chef Special", id: "Chef Special", color: "emerald" }
-                ].map(strategy => {
-                  const isActive = strategy.isHero ? draftItem.isHero : draftItem.promotionLabel === strategy.label;
-                  let colorClasses = "bg-[#f9fdfa] border-emerald-50 text-emerald-800/60 hover:border-emerald-200 hover:bg-emerald-50";
-                  if (isActive) {
-                    if (strategy.color === 'blue') colorClasses = "bg-blue-50 border-blue-400 text-blue-700 shadow-sm";
-                    if (strategy.color === 'amber') colorClasses = "bg-amber-50 border-amber-400 text-amber-700 shadow-sm";
-                    if (strategy.color === 'purple') colorClasses = "bg-purple-50 border-purple-400 text-purple-700 shadow-sm";
-                    if (strategy.color === 'emerald') colorClasses = "bg-emerald-50 border-emerald-400 text-emerald-700 shadow-sm";
-                  }
-                  return (
-                    <button key={strategy.label} type="button" onClick={() => {
-                        if (strategy.isHero) setDraftItem({ ...draftItem, isHero: !draftItem.isHero, promotionLabel: null, promotionText: "" });
-                        else setDraftItem({ ...draftItem, promotionLabel: isActive ? null : strategy.label, isHero: false, promotionText: "" });
-                      }} className={`px-3 py-3 rounded-xl border-2 text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all text-center ${colorClasses}`}>
-                      {strategy.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {draftItem.promotionLabel === "Combo Deal" && (
-              <div className="mb-6 bg-purple-50/50 border border-purple-100 rounded-2xl p-4 sm:p-5 shadow-inner animate-fade-in">
-                <div className="flex justify-between items-center mb-3 border-b border-purple-100/50 pb-3">
-                  <label className="block text-[10px] font-black text-purple-800 uppercase tracking-widest">Included Items</label>
-                  <span className="text-[10px] font-black bg-purple-100 text-purple-800 px-3 py-1 rounded-md uppercase tracking-widest">Total Real Value: ₹{calculatedComboBasePrice}</span>
-                </div>
-                
-                <div className="flex flex-wrap gap-2 mb-3">
-                  <div className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-purple-600 text-white border border-purple-600 shadow-sm">✓ {draftItem.name} (Base)</div>
-                  {(draftItem.comboItemIds || "").split(",").filter(Boolean).map((id: string) => (
-                    <div key={id} className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-purple-600 text-white border border-purple-600 shadow-sm">
-                      ✓ {items.find(i=>i.id===id)?.name}
-                    </div>
-                  ))}
-                </div>
-                <button onClick={() => openModal("COMBO_ADDONS")} className="bg-white text-purple-700 border border-purple-200 hover:bg-purple-100 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-colors flex items-center gap-1 shadow-sm">
-                   <Plus size={12}/> Edit Combo Items
+                <button onClick={pushItemCampaign} disabled={savingSection === 'UPDATE_ITEMS'} className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-transform active:scale-95 shadow-md shadow-emerald-500/20 disabled:opacity-50">
+                  {savingSection === 'UPDATE_ITEMS' ? "Saving..." : "Save Campaign ✓"}
                 </button>
               </div>
-            )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 border-t border-emerald-50 pt-6">
-              <div>
-                <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1.5">Custom Display Text (Optional)</label>
-                <input type="text" placeholder={draftItem.promotionLabel === 'Combo Deal' ? "Auto-generates if empty" : "e.g. Perfect for 2 people"} value={draftItem.promotionText || ""} onChange={e => setDraftItem({ ...draftItem, promotionText: e.target.value })} className="w-full bg-[#f9fdfa] border-2 border-emerald-100 rounded-xl px-4 py-2.5 text-xs font-bold text-emerald-950 focus:bg-white focus:border-emerald-500 outline-none transition-colors shadow-inner" />
+              <div className="mb-6">
+                <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-2.5">Display Strategy Badge</label>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+                  {[
+                    { label: "Bestseller", id: "Bestseller", color: "blue" },
+                    { label: "Hero Product", isHero: true, color: "amber" },
+                    { label: "Combo Deal", id: "Combo Deal", color: "purple" },
+                    { label: "Chef Special", id: "Chef Special", color: "emerald" }
+                  ].map(strategy => {
+                    const isActive = strategy.isHero ? draftItem.isHero : draftItem.promotionLabel === strategy.label;
+                    let colorClasses = "bg-[#f9fdfa] border-emerald-50 text-emerald-800/60 hover:border-emerald-200 hover:bg-emerald-50";
+                    if (isActive) {
+                      if (strategy.color === 'blue') colorClasses = "bg-blue-50 border-blue-400 text-blue-700 shadow-sm";
+                      if (strategy.color === 'amber') colorClasses = "bg-amber-50 border-amber-400 text-amber-700 shadow-sm";
+                      if (strategy.color === 'purple') colorClasses = "bg-purple-50 border-purple-400 text-purple-700 shadow-sm";
+                      if (strategy.color === 'emerald') colorClasses = "bg-emerald-50 border-emerald-400 text-emerald-700 shadow-sm";
+                    }
+                    return (
+                      <button key={strategy.label} type="button" onClick={() => {
+                          if (strategy.isHero) setDraftItem({ ...draftItem, isHero: !draftItem.isHero, promotionLabel: null, promotionText: "" });
+                          else setDraftItem({ ...draftItem, promotionLabel: isActive ? null : strategy.label, isHero: false, promotionText: "" });
+                        }} className={`px-3 py-3 rounded-xl border-2 text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all text-center ${colorClasses}`}>
+                        {strategy.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <div>
-                <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1.5">Override Discount Price (₹)</label>
-                <input type="number" min="0" placeholder="Leave empty for original price" value={draftItem.discountPrice === null ? "" : draftItem.discountPrice} onChange={e => setDraftItem({ ...draftItem, discountPrice: e.target.value })} className="w-full bg-[#f9fdfa] border-2 border-emerald-100 rounded-xl px-4 py-2.5 text-xs font-black text-emerald-700 focus:bg-white focus:border-emerald-500 outline-none transition-colors shadow-inner" />
+
+              {draftItem.promotionLabel === "Combo Deal" && (
+                <div className="mb-6 bg-purple-50/50 border border-purple-100 rounded-2xl p-4 sm:p-5 shadow-inner animate-fade-in">
+                  <div className="flex justify-between items-center mb-3 border-b border-purple-100/50 pb-3">
+                    <label className="block text-[10px] font-black text-purple-800 uppercase tracking-widest">Included Items</label>
+                    <span className="text-[10px] font-black bg-purple-100 text-purple-800 px-3 py-1 rounded-md uppercase tracking-widest">Total Real Value: ₹{calculatedComboBasePrice}</span>
+                  </div>
+                  
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    <div className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-purple-600 text-white border border-purple-600 shadow-sm">✓ {draftItem.name} (Base)</div>
+                    {(draftItem.comboItemIds || "").split(",").filter(Boolean).map((id: string) => (
+                      <div key={id} className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-purple-600 text-white border border-purple-600 shadow-sm">
+                        ✓ {items.find(i=>i.id===id)?.name}
+                      </div>
+                    ))}
+                  </div>
+                  <button onClick={() => openModal("COMBO_ADDONS")} className="bg-white text-purple-700 border border-purple-200 hover:bg-purple-100 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-colors flex items-center gap-1 shadow-sm">
+                     <Plus size={12}/> Edit Combo Items
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 border-t border-emerald-50 pt-6">
+                <div>
+                  <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1.5">Custom Display Text (Optional)</label>
+                  <input type="text" placeholder={draftItem.promotionLabel === 'Combo Deal' ? "Auto-generates if empty" : "e.g. Perfect for 2 people"} value={draftItem.promotionText || ""} onChange={e => setDraftItem({ ...draftItem, promotionText: e.target.value })} className="w-full bg-[#f9fdfa] border-2 border-emerald-100 rounded-xl px-4 py-2.5 text-xs font-bold text-emerald-950 focus:bg-white focus:border-emerald-500 outline-none transition-colors shadow-inner" />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1.5">Override Discount Price (₹)</label>
+                  <input type="number" min="0" placeholder="Leave empty for original price" value={draftItem.discountPrice === null ? "" : draftItem.discountPrice} onChange={e => setDraftItem({ ...draftItem, discountPrice: e.target.value })} className="w-full bg-[#f9fdfa] border-2 border-emerald-100 rounded-xl px-4 py-2.5 text-xs font-black text-emerald-700 focus:bg-white focus:border-emerald-500 outline-none transition-colors shadow-inner" />
+                </div>
               </div>
+            </div>
+
+            {/* 🚨 NEW: ACTIVE CAMPAIGNS DASHBOARD */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 lg:p-8 shadow-sm">
+               <h2 className="text-lg font-black text-slate-900 mb-4 flex items-center gap-2"><Flame size={20} className="text-orange-500"/> Live Active Campaigns ({activeCampaignItems.length})</h2>
+               
+               {activeCampaignItems.length === 0 ? (
+                 <p className="text-xs text-slate-500 font-bold p-6 bg-slate-50 border border-slate-100 rounded-xl text-center">No individual item campaigns are running right now.</p>
+               ) : (
+                 <div className="space-y-3">
+                   {activeCampaignItems.map(item => (
+                     <div key={item.id} className="flex justify-between items-center p-3 sm:p-4 bg-slate-50 border border-slate-100 rounded-xl">
+                        <div>
+                          <p className="text-sm font-black text-slate-800">{item.name}</p>
+                          <div className="flex gap-2 mt-1">
+                            <span className="text-[9px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded uppercase tracking-widest">{item.isHero ? 'Hero Product' : item.promotionLabel}</span>
+                            {item.discountPrice && <span className="text-[9px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded uppercase tracking-widest">₹{item.discountPrice} Override</span>}
+                          </div>
+                        </div>
+                        <button onClick={() => stopCampaign(item)} className="text-rose-500 bg-rose-50 hover:bg-rose-100 p-2 rounded-lg transition-colors"><Trash2 size={16}/></button>
+                     </div>
+                   ))}
+                 </div>
+               )}
             </div>
           </div>
         )}
 
-        {/* TAB 2: GLOBAL RULES */}
+        {/* TAB 2 & TAB 3 LOGIC REMAINS IDENTICAL TO BEFORE */}
         {activeTab === "GLOBAL RULES" && (
           <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 animate-fade-in pb-10">
              
-             <div className="bg-white rounded-2xl border border-emerald-100 p-5 sm:p-8 shadow-sm relative overflow-hidden">
+             {/* Banner */}
+             <div className="bg-white rounded-2xl border border-emerald-100 p-5 sm:p-6 shadow-sm relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-500"></div>
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-5 gap-4">
+                <div className="flex justify-between items-center mb-4">
                   <div>
-                    <h2 className="text-lg sm:text-xl font-black text-emerald-950 flex items-center gap-2"><Megaphone size={20} className="text-blue-500"/> Announcement Banner</h2>
-                    <p className="text-[10px] sm:text-xs font-bold text-emerald-600/70 mt-1 uppercase tracking-widest">Global text displayed at the top of the menu</p>
+                    <h2 className="text-lg font-black text-emerald-950 flex items-center gap-2"><Megaphone size={18} className="text-blue-500"/> Announcement Banner</h2>
                   </div>
-                  {/* 🚨 FIX: Added || false fallback to fix the Uncontrolled Input Error */}
                   <label className="relative inline-flex items-center cursor-pointer shrink-0">
                     <input type="checkbox" className="sr-only peer" checked={settings.bannerActive || false} onChange={(e) => { setSettings({...settings, bannerActive: e.target.checked}); setHasUnsavedSettings(true); }} />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-500"></div>
+                    <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-500"></div>
                   </label>
                 </div>
-
-                <input 
-                  type="text" placeholder="e.g. Free Delivery on all orders today!" value={settings.bannerText || ""}
-                  onChange={e => { setSettings({...settings, bannerText: e.target.value}); setHasUnsavedSettings(true); }}
-                  className="w-full bg-[#f9fdfa] border-2 border-emerald-100 rounded-xl px-4 py-3 text-xs sm:text-sm font-bold focus:border-blue-400 outline-none transition-colors shadow-inner"
-                  disabled={!settings.bannerActive}
-                />
+                <input type="text" placeholder="e.g. Free Delivery today!" value={settings.bannerText || ""} onChange={e => { setSettings({...settings, bannerText: e.target.value}); setHasUnsavedSettings(true); }} className="w-full bg-[#f9fdfa] border-2 border-emerald-100 rounded-xl px-4 py-3 text-xs font-bold focus:border-blue-400 outline-none transition-colors shadow-inner" disabled={!settings.bannerActive} />
              </div>
 
-             <div className="bg-white rounded-2xl border border-emerald-100 p-5 sm:p-8 shadow-sm relative overflow-hidden">
+             {/* Flash Deal */}
+             <div className="bg-white rounded-2xl border border-emerald-100 p-5 sm:p-6 shadow-sm relative overflow-hidden">
                 <div className="absolute top-0 left-0 w-1.5 h-full bg-orange-500"></div>
-                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-5 gap-4">
+                <div className="flex justify-between items-center mb-5">
                   <div>
-                    <h2 className="text-lg sm:text-xl font-black text-emerald-950 flex items-center gap-2"><Clock size={20} className="text-orange-500"/> Flash Deal Timer</h2>
-                    <p className="text-[10px] sm:text-xs font-bold text-emerald-600/70 mt-1 uppercase tracking-widest">Automated percentage discount across the menu</p>
+                    <h2 className="text-lg font-black text-emerald-950 flex items-center gap-2"><Clock size={18} className="text-orange-500"/> Time-Bound Flash Deal</h2>
                   </div>
-                  {/* 🚨 FIX: Added || false fallback */}
                   <label className="relative inline-flex items-center cursor-pointer shrink-0">
                     <input type="checkbox" className="sr-only peer" checked={settings.flashDealActive || false} onChange={(e) => { setSettings({...settings, flashDealActive: e.target.checked}); setHasUnsavedSettings(true); }} />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-orange-500"></div>
+                    <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-orange-500"></div>
                   </label>
                 </div>
 
                 <div className={`space-y-5 ${!settings.flashDealActive && 'opacity-50 pointer-events-none'}`}>
+                  
                   <div className="bg-[#f9fdfa] p-3 rounded-xl border border-emerald-50 flex gap-2">
                     <button onClick={() => { setSettings({...settings, flashDealType: "ENTIRE_MENU"}); setHasUnsavedSettings(true); }} className={`flex-1 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${settings.flashDealType === 'ENTIRE_MENU' ? 'bg-orange-500 text-white shadow-sm' : 'bg-white text-slate-500 border border-slate-200'}`}>Entire Menu (Total Order)</button>
                     <button onClick={() => { setSettings({...settings, flashDealType: "SPECIFIC_ITEMS"}); setHasUnsavedSettings(true); }} className={`flex-1 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${settings.flashDealType === 'SPECIFIC_ITEMS' ? 'bg-orange-500 text-white shadow-sm' : 'bg-white text-slate-500 border border-slate-200'}`}>Specific Items</button>
@@ -331,7 +378,7 @@ export default function MarketingDashboard() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
                       <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1.5">Start Time</label>
                       <input type="time" value={settings.flashDealStartTime || ""} onChange={e => { setSettings({...settings, flashDealStartTime: e.target.value}); setHasUnsavedSettings(true); }} className="w-full bg-[#f9fdfa] border-2 border-emerald-100 rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-orange-400 transition-colors shadow-inner" />
@@ -360,20 +407,18 @@ export default function MarketingDashboard() {
         {activeTab === "LOYALTY" && (
            <div className="max-w-4xl mx-auto bg-white rounded-2xl border border-emerald-100 p-5 sm:p-8 shadow-sm relative overflow-hidden animate-fade-in">
             <div className="absolute top-0 left-0 w-1.5 h-full bg-emerald-500"></div>
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 border-b border-emerald-50 pb-5 gap-4">
+            <div className="flex justify-between items-center mb-6 border-b border-emerald-50 pb-5">
               <div>
-                <h2 className="text-lg sm:text-xl font-black text-emerald-950 flex items-center gap-2"><Star size={20} className="text-emerald-500"/> Customer Loyalty Rules</h2>
-                <p className="text-[10px] sm:text-xs font-bold text-emerald-600/70 mt-1 uppercase tracking-widest">Reward your returning customers</p>
+                <h2 className="text-lg font-black text-emerald-950 flex items-center gap-2"><Star size={18} className="text-emerald-500"/> Customer Loyalty Rules</h2>
               </div>
-              {/* 🚨 FIX: Added || false fallback */}
               <label className="relative inline-flex items-center cursor-pointer shrink-0">
                 <input type="checkbox" className="sr-only peer" checked={loyalty.isActive || false} onChange={(e) => { setLoyalty({...loyalty, isActive: e.target.checked}); setHasUnsavedLoyalty(true); }} />
-                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-500"></div>
+                <div className="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
               </label>
             </div>
 
             <div className={`space-y-6 ${!loyalty.isActive && 'opacity-50 pointer-events-none'}`}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1.5">Target Monthly Visits</label>
                   <input type="number" min="0" value={loyalty.targetVisits || ""} onChange={e => { setLoyalty({...loyalty, targetVisits: parseInt(e.target.value)}); setHasUnsavedLoyalty(true); }} className="w-full bg-[#f9fdfa] border-2 border-emerald-100 rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:border-emerald-500 transition-colors shadow-inner" />
@@ -384,7 +429,7 @@ export default function MarketingDashboard() {
                 </div>
               </div>
 
-              <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 sm:p-5">
+              <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-5">
                 <label className="block text-[10px] font-black text-emerald-800 uppercase tracking-widest mb-3">Reward Configuration</label>
                 <div className="flex flex-wrap gap-2 mb-4">
                   {['PERCENTAGE', 'FLAT', 'COUPON'].map(type => (
@@ -422,9 +467,6 @@ export default function MarketingDashboard() {
                 <h2 className="font-black text-lg sm:text-xl text-emerald-950">
                   {modalMode === 'CHANGE_BASE' ? 'Select Base Item' : modalMode === 'COMBO_ADDONS' ? 'Select Combo Add-ons' : 'Select Flash Deal Items'}
                 </h2>
-                <p className="text-[9px] sm:text-[10px] font-bold text-emerald-600/70 uppercase tracking-widest mt-1">
-                  {modalMode === 'CHANGE_BASE' ? 'Choose the main item for this campaign' : 'Select multiple items from the list below'}
-                </p>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="w-8 h-8 bg-white border border-emerald-100 text-emerald-400 rounded-full flex items-center justify-center font-black hover:bg-emerald-50 hover:text-emerald-800 shrink-0 shadow-sm">&times;</button>
             </div>
