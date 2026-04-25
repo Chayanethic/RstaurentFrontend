@@ -3,11 +3,10 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { TrendingUp, Download, Activity, Crown, Receipt, ArrowLeft, Filter, Zap, AlertTriangle, Package, RefreshCw, PieChart, List } from "lucide-react";
+import { TrendingUp, Download, Activity, Crown, Receipt, ArrowLeft, Filter, Zap, AlertTriangle, Package, RefreshCw, PieChart, List, DollarSign } from "lucide-react";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
 
-// NATIVE, TURBOPACK-SAFE CHART
 const NativeBarChart = ({ data }: { data: any[] }) => {
   const maxVal = data.length > 0 ? Math.max(...data.map(d => Number(d.amount || 0))) : 1;
   const safeMax = maxVal < 1 ? 1 : maxVal;
@@ -28,7 +27,7 @@ const NativeBarChart = ({ data }: { data: any[] }) => {
               ₹{Number(d.amount || 0).toLocaleString('en-IN')}
             </div>
             <div 
-              className="w-full max-w-[32px] bg-gradient-to-t from-emerald-500 to-teal-400 rounded-t-md transition-all duration-300 group-hover:from-emerald-400 group-hover:to-teal-300 shadow-sm" 
+              className="w-full max-w-[32px] bg-gradient-to-t from-emerald-400 to-emerald-600 rounded-t-md transition-all duration-300 group-hover:from-emerald-300 group-hover:to-emerald-500 shadow-sm" 
               style={{ height: `${heightPercent}%` }}
             ></div>
             <div className="absolute -bottom-6 text-[9px] font-black text-slate-400 truncate w-full text-center">{d.date || '--'}</div>
@@ -53,6 +52,8 @@ export default function RevenueDashboard() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   
+  // 🚨 Strict Date Logic (Prevents Future Dates)
+  const [todayStr] = useState(() => new Date().toISOString().split('T')[0]);
   const [startDate, setStartDate] = useState(() => {
     const d = new Date(); d.setDate(d.getDate() - 7); return d.toISOString().split('T')[0];
   });
@@ -80,7 +81,6 @@ export default function RevenueDashboard() {
     init();
   }, [router]);
 
-  // 🚨 REMOVED STALE SESSION STORAGE. WE NOW RELY 100% ON THE FAST GO CACHE!
   const loadData = async (id: string, start: string, end: string, pageNum: number, analyze: boolean, forceRefresh: boolean) => {
     if (pageNum === 1 && !analyze && !forceRefresh) setIsLoading(true);
     if (forceRefresh) setIsRefreshing(true);
@@ -147,112 +147,121 @@ export default function RevenueDashboard() {
 
   if (isLoading && transactions.length === 0) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#f8fafc]">
-        <div className="w-10 h-10 border-2 border-slate-200 border-t-emerald-500 rounded-full animate-spin mb-4 shadow-sm"></div>
-        <h2 className="text-[10px] font-black text-slate-400 tracking-widest uppercase animate-pulse">Loading Analytics...</h2>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#f8faf9]">
+        <div className="w-10 h-10 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mb-4 shadow-sm"></div>
+        <h2 className="text-[10px] font-black text-emerald-800 tracking-widest uppercase animate-pulse">Loading Analytics...</h2>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-800 font-sans p-4 md:p-8 pb-20 relative selection:bg-emerald-200 selection:text-emerald-900">
-      <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-emerald-400/5 rounded-full blur-[120px] pointer-events-none -translate-y-1/4"></div>
-
-      <div className="max-w-[1200px] mx-auto relative z-10 animate-fade-in-up">
-        
-        {/* HEADER & CONTROLS */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-8">
-          <div>
-            <button onClick={() => router.push("/dashboard")} className="text-emerald-600 mb-3 hover:text-emerald-700 font-black text-[10px] tracking-widest uppercase transition-colors flex items-center gap-1.5">
-              <ArrowLeft size={14}/> Back to Hub
+    <div className="h-screen bg-[#f8faf9] text-slate-900 font-sans flex flex-col overflow-hidden selection:bg-emerald-100">
+      
+      {/* HEADER */}
+      <div className="bg-white border-b border-emerald-100 shrink-0 z-30 shadow-sm print-hide">
+        <div className="max-w-[1200px] mx-auto px-4 py-3 sm:py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div className="flex items-center gap-4">
+            <button onClick={() => router.push("/dashboard")} className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-700 hover:bg-emerald-100 font-black transition-colors active:scale-95">
+              <ArrowLeft size={18} />
             </button>
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-              Revenue Center <Activity className="text-emerald-500" size={28} />
-            </h1>
+            <div className="flex flex-col">
+              <h1 className="text-xl font-black text-emerald-950 tracking-tight flex items-center gap-2">
+                 <Activity size={20} className="text-emerald-600"/> Dining Analytics
+              </h1>
+              <p className="text-[10px] font-bold text-emerald-600/70 uppercase tracking-widest mt-0.5">Sales, Profit & Ledger</p>
+            </div>
           </div>
           
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
-            {/* Filter */}
-            <form onSubmit={(e) => { e.preventDefault(); if(hotelId) loadData(hotelId, startDate, endDate, 1, false, false); }} className="flex items-center bg-white p-1 rounded-xl shadow-sm border border-slate-200 w-full sm:w-auto">
+          <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
+            {/* 🚨 STRICT FILTER FORM: Blocks future dates */}
+            <form onSubmit={(e) => { e.preventDefault(); if(hotelId) loadData(hotelId, startDate, endDate, 1, activeTab === "INSIGHTS", false); }} className="flex items-center bg-slate-50 p-1 rounded-xl shadow-inner border border-slate-200 w-full sm:w-auto">
               <div className="flex items-center px-3 gap-2 flex-1">
                 <Filter size={14} className="text-slate-400"/>
-                <input type="date" required value={startDate} onChange={e => setStartDate(e.target.value)} className="bg-transparent py-2 text-[11px] font-bold text-slate-700 outline-none w-full"/>
-                <span className="text-slate-300 font-black text-[10px]">TO</span>
-                <input type="date" required value={endDate} onChange={e => setEndDate(e.target.value)} className="bg-transparent py-2 text-[11px] font-bold text-slate-700 outline-none w-full"/>
+                <input type="date" required max={endDate || todayStr} value={startDate} onChange={e => setStartDate(e.target.value)} className="bg-transparent py-1.5 text-[10px] sm:text-[11px] font-black text-slate-700 outline-none w-full uppercase cursor-pointer"/>
+                <span className="text-emerald-600/50 font-black text-[10px]">TO</span>
+                <input type="date" required min={startDate} max={todayStr} value={endDate} onChange={e => setEndDate(e.target.value)} className="bg-transparent py-1.5 text-[10px] sm:text-[11px] font-black text-slate-700 outline-none w-full uppercase cursor-pointer"/>
               </div>
-              <button type="submit" className="bg-slate-900 text-white px-5 py-2.5 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-slate-800 transition-colors shrink-0">
+              <button type="submit" className="bg-white text-emerald-800 px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-emerald-50 transition-colors shrink-0 shadow-sm border border-emerald-100">
                 Apply
               </button>
             </form>
 
-            {/* Sync Button (Safely forces cache refresh) */}
-            <button onClick={() => hotelId && loadData(hotelId, startDate, endDate, 1, false, true)} disabled={isRefreshing} className="flex items-center justify-center gap-2 bg-white text-slate-600 border border-slate-200 px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-50 transition-all shadow-sm shrink-0 w-full sm:w-auto">
-              <RefreshCw size={14} className={isRefreshing ? "animate-spin text-emerald-500" : ""} /> Sync Data
+            {/* 🚨 FIXED SYNC BUTTON: Now respects the active tab */}
+            <button onClick={() => hotelId && loadData(hotelId, startDate, endDate, 1, activeTab === "INSIGHTS", true)} disabled={isRefreshing} className="flex items-center justify-center gap-2 bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-emerald-700 transition-all shadow-sm shrink-0 w-full sm:w-auto">
+              <RefreshCw size={14} className={isRefreshing ? "animate-spin text-emerald-200" : ""} /> Sync
             </button>
           </div>
         </div>
+      </div>
 
-        {/* STRUCTURED NAVIGATION TABS */}
-        <div className="flex gap-2 mb-6 border-b border-slate-200 pb-px overflow-x-auto custom-scrollbar">
-          <button onClick={() => setActiveTab("OVERVIEW")} className={`px-6 py-3 text-[11px] font-black uppercase tracking-widest flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === "OVERVIEW" ? "border-emerald-500 text-emerald-600" : "border-transparent text-slate-400 hover:text-slate-700"}`}>
-            <PieChart size={14}/> Overview
-          </button>
-          <button onClick={() => setActiveTab("LEDGER")} className={`px-6 py-3 text-[11px] font-black uppercase tracking-widest flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === "LEDGER" ? "border-emerald-500 text-emerald-600" : "border-transparent text-slate-400 hover:text-slate-700"}`}>
-            <List size={14}/> Full Ledger
-          </button>
-          <button onClick={() => { setActiveTab("INSIGHTS"); if(!advancedData) runDeepAnalysis(); }} className={`px-6 py-3 text-[11px] font-black uppercase tracking-widest flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === "INSIGHTS" ? "border-indigo-500 text-indigo-600" : "border-transparent text-slate-400 hover:text-slate-700"}`}>
-            <Zap size={14} className={activeTab === "INSIGHTS" ? "text-indigo-500" : ""}/> AI Insights
-          </button>
+      {/* WORKSPACE */}
+      <div className="flex-1 overflow-y-auto p-4 lg:p-6 custom-scrollbar w-full max-w-[1200px] mx-auto relative">
+        
+        {/* TABS */}
+        <div className="bg-white border border-emerald-100 rounded-xl p-1.5 flex gap-1 mb-6 overflow-x-auto custom-scrollbar shadow-sm">
+           {[
+             { id: 'OVERVIEW', label: 'Sales Overview', icon: PieChart },
+             { id: 'INSIGHTS', label: 'Profit & Costs', icon: Zap },
+             { id: 'LEDGER', label: 'Full Ledger', icon: List },
+           ].map(tab => (
+             <button 
+               key={tab.id} onClick={() => { setActiveTab(tab.id as any); if (tab.id === 'INSIGHTS' && !advancedData) runDeepAnalysis(); }}
+               className={`flex-1 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-[10px] sm:text-xs font-black uppercase tracking-widest transition-all whitespace-nowrap ${activeTab === tab.id ? (tab.id === 'INSIGHTS' ? 'bg-indigo-50 text-indigo-700' : 'bg-emerald-50 text-emerald-700') : 'text-slate-400 hover:bg-slate-50 hover:text-slate-600'}`}
+             >
+               <tab.icon size={14} className={activeTab === 'INSIGHTS' && tab.id === 'INSIGHTS' ? 'text-indigo-600 animate-pulse' : ''}/> {tab.label}
+             </button>
+           ))}
         </div>
 
         {/* TAB 1: OVERVIEW */}
         {activeTab === "OVERVIEW" && (
-          <div className="animate-fade-in">
+          <div className="animate-fade-in pb-10">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-              <div className="bg-white p-5 rounded-[1.5rem] shadow-sm border border-slate-200">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Today's Pulse</p>
-                <h2 className="text-2xl font-black text-slate-900">₹{Number(stats?.todayRevenue || 0).toLocaleString('en-IN')}</h2>
+              <div className="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100">
+                <p className="text-[9px] font-black text-emerald-600/70 uppercase tracking-widest mb-1.5">Today's Pulse</p>
+                <h2 className="text-2xl font-black text-emerald-950">₹{Number(stats?.todayRevenue || 0).toLocaleString('en-IN')}</h2>
               </div>
-              <div className="bg-white p-5 rounded-[1.5rem] shadow-sm border border-slate-200">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Period ({Number(stats?.totalOrders || 0)} Orders)</p>
-                <h2 className="text-2xl font-black text-blue-600">₹{Number(stats?.periodRevenue || 0).toLocaleString('en-IN')}</h2>
+              <div className="bg-emerald-700 p-5 rounded-2xl shadow-md text-white relative overflow-hidden">
+                <TrendingUp size={60} className="absolute right-0 bottom-0 text-emerald-500/30 opacity-50"/>
+                <p className="text-[9px] font-black text-emerald-200 uppercase tracking-widest mb-1.5 z-10 relative">Period Rev ({Number(stats?.totalOrders || 0)} Ords)</p>
+                <h2 className="text-2xl font-black z-10 relative">₹{Number(stats?.periodRevenue || 0).toLocaleString('en-IN')}</h2>
               </div>
-              <div className="bg-white p-5 rounded-[1.5rem] shadow-sm border border-slate-200">
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Avg Order Value</p>
+              <div className="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100">
+                <p className="text-[9px] font-black text-emerald-600/70 uppercase tracking-widest mb-1.5">Avg Order Value</p>
                 <h2 className="text-2xl font-black text-emerald-600">₹{Math.round(Number(stats?.averageOrderValue || 0)).toLocaleString('en-IN')}</h2>
               </div>
-              <div className="bg-slate-900 p-5 rounded-[1.5rem] shadow-lg border border-slate-800 flex flex-col justify-center relative overflow-hidden group cursor-pointer" onClick={runDeepAnalysis}>
+              <div className="bg-indigo-900 p-5 rounded-2xl shadow-md text-white flex flex-col justify-center relative overflow-hidden group cursor-pointer" onClick={runDeepAnalysis}>
                 <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/20 rounded-full blur-xl group-hover:scale-150 transition-transform duration-500"></div>
-                <div className="relative z-10 w-full flex flex-col items-center justify-center text-white">
-                  {isAnalyzing ? <span className="animate-pulse text-xs font-black uppercase tracking-widest text-indigo-300">Mining Data...</span> : <><Zap size={24} className="text-indigo-400 mb-2"/><span className="text-[11px] font-black uppercase tracking-widest">Generate Insights</span></>}
+                <div className="relative z-10 w-full flex flex-col items-center justify-center">
+                  {isAnalyzing ? <span className="animate-pulse text-xs font-black uppercase tracking-widest text-indigo-300">Mining Data...</span> : <><Zap size={24} className="text-indigo-400 mb-2"/><span className="text-[10px] font-black uppercase tracking-widest">Compute Profit</span></>}
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 bg-white rounded-[1.5rem] shadow-sm border border-slate-200 p-6 flex flex-col">
-                <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-4 flex items-center gap-2"><TrendingUp size={16}/> Revenue Trend</h3>
+              <div className="lg:col-span-2 bg-white rounded-[1.5rem] shadow-sm border border-emerald-100 p-6 flex flex-col">
+                <h3 className="text-xs font-black text-emerald-900 uppercase tracking-widest mb-4 flex items-center gap-2"><TrendingUp size={16} className="text-emerald-500"/> Revenue Trend</h3>
                 {(!chartData || chartData.length === 0) ? (
-                  <div className="flex-1 flex items-center justify-center text-slate-400 font-bold text-xs">No chart data for this period.</div>
+                  <div className="flex-1 flex items-center justify-center text-emerald-600/50 font-bold text-[10px] uppercase tracking-widest">No chart data.</div>
                 ) : (
                   <NativeBarChart data={chartData} />
                 )}
               </div>
 
-              <div className="bg-white rounded-[1.5rem] shadow-sm border border-slate-200 p-6 flex flex-col">
-                <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest mb-6 flex items-center gap-2"><Crown size={16} className="text-amber-500"/> Top 3 Patrons</h3>
+              <div className="bg-white rounded-[1.5rem] shadow-sm border border-emerald-100 p-6 flex flex-col">
+                <h3 className="text-xs font-black text-emerald-900 uppercase tracking-widest mb-6 flex items-center gap-2"><Crown size={16} className="text-amber-500"/> Top 3 Patrons</h3>
                 {(!topCustomers || topCustomers.length === 0) ? (
-                  <div className="flex-1 flex flex-col items-center justify-center text-slate-400"><p className="font-bold text-[10px] uppercase tracking-widest">No customer data.</p></div>
+                  <div className="flex-1 flex flex-col items-center justify-center text-emerald-600/50 font-bold text-[10px] uppercase tracking-widest">No customer data.</div>
                 ) : (
-                  <div className="space-y-3 flex-1 flex flex-col justify-center">
+                  <div className="space-y-4 flex-1 flex flex-col justify-center">
                     {topCustomers.map((cust: any, idx: number) => (
-                      <div key={idx} className="flex items-center gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-[11px] font-black shadow-sm ${idx === 0 ? 'bg-amber-100 text-amber-700 border border-amber-200' : 'bg-white text-slate-400 border border-slate-200'}`}>#{idx + 1}</div>
-                        <div className="flex-1 overflow-hidden">
-                          <p className="text-sm font-black text-slate-900 truncate">{cust?.name || 'Unknown'}</p>
-                          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{Number(cust?.totalVisits || 0)} orders</p>
+                      <div key={idx} className="flex items-center gap-3">
+                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-[10px] font-black shadow-sm shrink-0 ${idx === 0 ? 'bg-amber-100 text-amber-700 border border-amber-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-100'}`}>#{idx + 1}</div>
+                        <div className="flex-1 overflow-hidden min-w-0 pr-2">
+                          <p className="text-xs font-black text-emerald-950 truncate">{cust?.name || 'Unknown'}</p>
+                          <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest">{Number(cust?.totalVisits || 0)} orders</p>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right shrink-0">
                           <p className="text-sm font-black text-emerald-600">₹{Number(cust?.totalSpent || 0).toLocaleString('en-IN')}</p>
                         </div>
                       </div>
@@ -264,49 +273,62 @@ export default function RevenueDashboard() {
           </div>
         )}
 
-        {/* TAB 2: INSIGHTS */}
+        {/* TAB 2: INSIGHTS (TRUE PROFIT) */}
         {activeTab === "INSIGHTS" && (
-          <div className="animate-fade-in">
+          <div className="animate-fade-in pb-10">
             {!advancedData ? (
-              <div className="bg-white p-12 rounded-[2rem] shadow-sm border border-slate-200 text-center flex flex-col items-center justify-center min-h-[400px]">
+              <div className="bg-white p-12 rounded-[2rem] shadow-sm border border-indigo-100 text-center flex flex-col items-center justify-center min-h-[400px]">
                 <Zap size={48} className="text-indigo-200 mb-4" />
-                <h2 className="text-xl font-black text-slate-800 mb-2">Deep Analysis Required</h2>
-                <p className="text-sm font-medium text-slate-500 max-w-sm mb-6">Running inventory cost analysis and projections requires database computation.</p>
-                <button onClick={runDeepAnalysis} disabled={isAnalyzing} className="bg-indigo-600 text-white px-8 py-4 rounded-xl text-xs font-black uppercase tracking-widest shadow-lg hover:bg-indigo-700 transition-colors disabled:opacity-50">
-                  {isAnalyzing ? "Computing Data..." : "Run Analysis Now"}
+                <h2 className="text-xl font-black text-indigo-950 mb-2">Cost & Profit Analysis</h2>
+                <p className="text-xs font-bold text-indigo-600/60 max-w-sm mb-6">We need to query the Usage and Wastage database to compute your true profit for {startDate} to {endDate}.</p>
+                <button onClick={runDeepAnalysis} disabled={isAnalyzing} className="bg-indigo-600 text-white px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest shadow-md hover:bg-indigo-700 transition-colors disabled:opacity-50">
+                  {isAnalyzing ? "Computing Database..." : "Calculate Profit Now"}
                 </button>
               </div>
             ) : (
-              <div className="bg-slate-900 rounded-[2rem] p-8 border border-slate-800 text-white shadow-2xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[100px] pointer-events-none"></div>
-                <h3 className="text-sm font-black text-indigo-400 uppercase tracking-widest mb-8 flex items-center gap-2"><Zap size={16}/> AI Computed Insights</h3>
+              <div className="bg-indigo-950 rounded-[2rem] p-6 sm:p-8 border border-indigo-900 text-white shadow-xl relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-indigo-500/10 rounded-full blur-[80px] pointer-events-none"></div>
+                <div className="flex justify-between items-start mb-8 relative z-10">
+                  <div>
+                    <h3 className="text-sm font-black text-indigo-300 uppercase tracking-widest flex items-center gap-2"><DollarSign size={16}/> True Profit Report</h3>
+                    <p className="text-[10px] font-bold text-indigo-400/70 mt-1 uppercase tracking-widest">For period: {new Date(startDate).toLocaleDateString('en-IN')} to {new Date(endDate).toLocaleDateString('en-IN')}</p>
+                  </div>
+                </div>
                 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative z-10">
-                  <div className="space-y-6 md:border-r border-slate-800 md:pr-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 relative z-10">
+                  
+                  {/* COSTS COLUMN */}
+                  <div className="space-y-6 md:border-r border-indigo-800/50 md:pr-6">
                     <div>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5"><Package size={14}/> Est. Raw Material Cost</p>
+                      <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-1.5"><Package size={14}/> Raw Material Used</p>
                       <p className="text-2xl font-black text-white mt-1">₹{Math.round(Number(advancedData.inventoryCost || 0)).toLocaleString('en-IN')}</p>
                     </div>
                     <div>
-                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5"><AlertTriangle size={14} className="text-rose-400"/> Est. Wastage & Shrinkage</p>
+                      <p className="text-[10px] font-black text-rose-400/80 uppercase tracking-widest flex items-center gap-1.5"><AlertTriangle size={14}/> Wastage & Loss</p>
                       <p className="text-2xl font-black text-rose-400 mt-1">₹{Math.round(Number(advancedData.wastageLoss || 0)).toLocaleString('en-IN')}</p>
                     </div>
                   </div>
 
-                  <div className="md:border-r border-slate-800 md:pr-6 flex flex-col justify-center">
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5"><TrendingUp size={14} className="text-blue-400"/> Projected Next 7 Days</p>
-                    <p className="text-4xl font-black text-blue-400 mt-2">₹{Math.round(Number(advancedData.projectedRev || 0)).toLocaleString('en-IN')}</p>
+                  {/* PROFIT COLUMN */}
+                  <div className="md:border-r border-indigo-800/50 md:pr-6 flex flex-col justify-center">
+                    <p className="text-[10px] font-black text-emerald-400 uppercase tracking-widest flex items-center gap-1.5"><TrendingUp size={14}/> Gross Profit</p>
+                    <p className={`text-4xl sm:text-5xl font-black mt-2 ${advancedData.profit >= 0 ? 'text-emerald-400' : 'text-rose-500'}`}>
+                      {advancedData.profit < 0 ? '-' : ''}₹{Math.abs(Math.round(Number(advancedData.profit || 0))).toLocaleString('en-IN')}
+                    </p>
+                    <p className="text-[9px] font-bold text-indigo-400/50 mt-2 uppercase tracking-widest">Revenue minus Raw Material & Loss</p>
                   </div>
 
+                  {/* TOP SELLERS */}
                   <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5 mb-4"><Crown size={14} className="text-amber-400"/> Top Movers</p>
+                    <p className="text-[10px] font-black text-amber-400 uppercase tracking-widest flex items-center gap-1.5 mb-4"><Crown size={14}/> Top Movers</p>
                     <div className="space-y-2">
                       {(advancedData.topItems || []).map((item: any, idx: number) => (
-                        <div key={idx} className="flex justify-between items-center bg-slate-800/50 p-3 rounded-xl border border-slate-700/50">
-                          <span className="text-xs font-black text-slate-200 truncate pr-2">{item.name}</span>
-                          <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded whitespace-nowrap">{item.totalSold} sold</span>
+                        <div key={idx} className="flex justify-between items-center bg-indigo-900/50 p-2.5 px-3 rounded-xl border border-indigo-800/50">
+                          <span className="text-xs font-black text-indigo-100 truncate pr-2">{item.name}</span>
+                          <span className="text-[9px] font-black text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded uppercase tracking-widest shrink-0">{item.totalSold} sold</span>
                         </div>
                       ))}
+                      {(advancedData.topItems || []).length === 0 && <p className="text-[10px] font-bold text-indigo-500">No items sold in this period.</p>}
                     </div>
                   </div>
                 </div>
@@ -317,43 +339,43 @@ export default function RevenueDashboard() {
 
         {/* TAB 3: LEDGER */}
         {activeTab === "LEDGER" && (
-          <div className="bg-white rounded-[1.5rem] shadow-sm border border-slate-200 overflow-hidden animate-fade-in">
-            <div className="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
-              <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest flex items-center gap-2"><Receipt size={14}/> Ledger Database</h3>
-              <button onClick={downloadReport} className="text-[9px] font-black text-emerald-600 uppercase tracking-widest flex items-center gap-1.5"><Download size={12}/> Export</button>
+          <div className="bg-white rounded-[1.5rem] shadow-sm border border-emerald-100 overflow-hidden animate-fade-in pb-10">
+            <div className="p-4 sm:p-5 border-b border-emerald-50 bg-[#f9fdfa] flex justify-between items-center">
+              <h3 className="text-xs font-black text-emerald-900 uppercase tracking-widest flex items-center gap-2"><Receipt size={14} className="text-emerald-500"/> Full Ledger</h3>
+              <button onClick={downloadReport} className="text-[9px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-md hover:bg-emerald-100 uppercase tracking-widest flex items-center gap-1.5 transition-colors"><Download size={12}/> Export CSV</button>
             </div>
             
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[700px]">
+            <div className="overflow-x-auto custom-scrollbar">
+              <table className="w-full text-left border-collapse min-w-[600px]">
                 <thead>
-                  <tr className="bg-white text-[10px] uppercase tracking-widest text-slate-400 border-b border-slate-100">
-                    <th className="p-4 font-black pl-6">Date & Time</th>
+                  <tr className="bg-white text-[9px] uppercase tracking-widest text-emerald-600/60 border-b border-emerald-50">
+                    <th className="p-4 font-black pl-5 sm:pl-6">Date & Time</th>
                     <th className="p-4 font-black">Details</th>
                     <th className="p-4 font-black">Status</th>
-                    <th className="p-4 font-black text-right pr-6">Amount</th>
+                    <th className="p-4 font-black text-right pr-5 sm:pr-6">Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-50">
+                <tbody className="divide-y divide-emerald-50">
                   {(!transactions || transactions.length === 0) ? (
-                    <tr><td colSpan={4} className="p-12 text-center text-slate-400 font-bold text-xs">No transaction records found.</td></tr>
+                    <tr><td colSpan={4} className="p-12 text-center text-emerald-600/50 font-bold text-[10px] uppercase tracking-widest">No transaction records found.</td></tr>
                   ) : (
                     transactions.map((tx: any) => (
-                      <tr key={tx.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="p-4 pl-6">
-                          <p className="text-sm font-bold text-slate-800">{new Date(tx.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-0.5">{new Date(tx.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p>
+                      <tr key={tx.id} className="hover:bg-emerald-50/30 transition-colors">
+                        <td className="p-4 pl-5 sm:pl-6">
+                          <p className="text-xs font-black text-emerald-950">{new Date(tx.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                          <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest mt-0.5">{new Date(tx.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p>
                         </td>
                         <td className="p-4">
-                          <p className="text-sm font-black text-slate-900">{tx.orderType === 'DINE_IN' ? `Table ${tx.tableNumber || '?'}` : 'Delivery'}</p>
-                          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{tx.paymentMethod || 'UNKNOWN'}</p>
+                          <p className="text-xs font-black text-emerald-900">{tx.orderType === 'DINE_IN' ? `Table ${tx.tableNumber || '?'}` : 'Delivery'}</p>
+                          <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest mt-0.5">{tx.paymentMethod || 'UNKNOWN'}</p>
                         </td>
                         <td className="p-4">
-                          <span className="bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border border-emerald-100">
+                          <span className="bg-emerald-50 text-emerald-700 px-2 py-1 rounded text-[9px] font-black uppercase tracking-widest border border-emerald-100">
                             {tx.status || 'COMPLETED'}
                           </span>
                         </td>
-                        <td className="p-4 pr-6 text-right">
-                          <p className="text-base font-black text-slate-900">₹{Number(tx.totalAmount || 0).toLocaleString('en-IN')}</p>
+                        <td className="p-4 pr-5 sm:pr-6 text-right">
+                          <p className="text-sm font-black text-emerald-950">₹{Number(tx.totalAmount || 0).toLocaleString('en-IN')}</p>
                         </td>
                       </tr>
                     ))
@@ -363,9 +385,9 @@ export default function RevenueDashboard() {
             </div>
 
             {hasMore && (
-              <div className="p-4 bg-slate-50 border-t border-slate-100 text-center">
-                <button onClick={loadMore} disabled={isLoadingMore} className="text-[11px] font-black text-slate-600 hover:text-slate-900 bg-white border border-slate-200 px-8 py-3 rounded-xl uppercase tracking-widest disabled:opacity-50 shadow-sm">
-                  {isLoadingMore ? "Loading..." : "↓ Load More"}
+              <div className="p-4 border-t border-emerald-50 flex justify-center">
+                <button onClick={loadMore} disabled={isLoadingMore} className="text-[10px] font-black text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 px-6 py-2.5 rounded-xl uppercase tracking-widest disabled:opacity-50 shadow-sm transition-colors">
+                  {isLoadingMore ? "Loading..." : "Load More"}
                 </button>
               </div>
             )}
@@ -373,7 +395,7 @@ export default function RevenueDashboard() {
         )}
 
       </div>
-      <style dangerouslySetInnerHTML={{__html: `.custom-scrollbar::-webkit-scrollbar { height: 3px; } .custom-scrollbar::-webkit-scrollbar-track { background: transparent; } .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; } .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; } .animate-fade-in-up { animation: fadeInUp 0.4s ease-out forwards; } @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } } @keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }`}} />
+      <style dangerouslySetInnerHTML={{__html: `.custom-scrollbar::-webkit-scrollbar { height: 4px; width: 4px; } .custom-scrollbar::-webkit-scrollbar-track { background: transparent; } .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; } .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; } .animate-fade-in-up { animation: fadeInUp 0.3s ease-out forwards; } @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } } @keyframes fadeInUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }`}} />
     </div>
   );
 }

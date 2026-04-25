@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { Search, Plus, TrendingDown, Edit2, Trash2, X, Activity, Package, AlertTriangle, Receipt, Save, Calendar, Printer, ChevronDown, CheckCircle2, Skull } from "lucide-react";
+import { Search, Plus, TrendingDown, Edit2, Trash2, X, Activity, Package, AlertTriangle, Receipt, Save, Calendar, Printer, ChevronDown, CheckCircle2, Skull, BarChart3 } from "lucide-react";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
 
@@ -227,6 +227,9 @@ export default function EmeraldInventory() {
             
             {/* 🚨 RESPONSIVE MOBILE BUTTONS */}
             <div className="sm:hidden flex items-center gap-2">
+              <button onClick={() => router.push("/inventory/reports")} className="bg-white border border-emerald-200 text-emerald-700 p-2 rounded-lg text-xs font-black shadow-sm">
+                <BarChart3 size={16}/>
+              </button>
               <button onClick={() => router.push("/inventory/usage")} className="bg-white border border-emerald-200 text-emerald-700 p-2 rounded-lg text-xs font-black shadow-sm">
                 <TrendingDown size={16}/>
               </button>
@@ -248,7 +251,10 @@ export default function EmeraldInventory() {
             </button>
             
             {/* 🚨 RESPONSIVE DESKTOP BUTTONS */}
-            <button onClick={() => router.push("/inventory/usage")} className="hidden sm:flex bg-white border border-emerald-200 hover:border-emerald-300 text-emerald-800 px-5 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all shadow-sm shrink-0 items-center gap-2 h-full">
+            <button onClick={() => router.push("/inventory/reports")} className="hidden sm:flex bg-white border border-emerald-200 hover:border-emerald-300 text-emerald-800 px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all shadow-sm shrink-0 items-center gap-2 h-full">
+              <BarChart3 size={16} /> Reports
+            </button>
+            <button onClick={() => router.push("/inventory/usage")} className="hidden sm:flex bg-white border border-emerald-200 hover:border-emerald-300 text-emerald-800 px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all shadow-sm shrink-0 items-center gap-2 h-full">
               <TrendingDown size={16} /> Log Usage
             </button>
             <button onClick={() => setIsInvoiceModalOpen(true)} className="hidden sm:flex bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2 rounded-lg text-xs font-black uppercase tracking-widest transition-all shadow-md shrink-0 flex items-center gap-2 h-full">
