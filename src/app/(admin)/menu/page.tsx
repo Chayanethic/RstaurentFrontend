@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2, Plus, Image as ImageIcon, Search, PowerOff, Power, AlertOctagon, ChevronRight, Loader2, LayoutGrid, FolderOpen } from "lucide-react";
+import { Pencil, Trash2, Plus, Image as ImageIcon, Search, PowerOff, Power, AlertOctagon, ChevronRight, Loader2, FolderOpen, Library } from "lucide-react";
 import toast from "react-hot-toast";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
@@ -33,6 +33,13 @@ export default function EnterpriseMenuManager() {
   const [formData, setFormData] = useState({ name: "", price: "", description: "", categoryId: "", imageUrl: "", isVeg: true, isAvailable: true });
   const [categoryName, setCategoryName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // 🚨 NEW ASSET LIBRARY STATE
+  const [isAssetLibraryOpen, setIsAssetLibraryOpen] = useState(false);
+  const [globalAssets, setGlobalAssets] = useState<any[]>([]);
+  const [isLoadingAssets, setIsLoadingAssets] = useState(false);
+  const [assetSearch, setAssetSearch] = useState("");
+  const [assetCategoryFilter, setAssetCategoryFilter] = useState("ALL");
 
   useEffect(() => {
     const initApp = async () => {
@@ -212,6 +219,29 @@ export default function EnterpriseMenuManager() {
     }
   };
 
+  // 🚨 ASSET LIBRARY LOGIC
+  const openAssetLibrary = async () => {
+    setIsAssetLibraryOpen(true);
+    if (globalAssets.length === 0) {
+      setIsLoadingAssets(true);
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/assets`); // Must match your Go route
+        const json = await res.json();
+        if (res.ok) setGlobalAssets(json.assets || []);
+      } catch (error) {
+        toast.error("Failed to connect to Global Library");
+      } finally {
+        setIsLoadingAssets(false);
+      }
+    }
+  };
+
+  const selectAsset = (url: string) => {
+    setFormData({ ...formData, imageUrl: url });
+    setIsAssetLibraryOpen(false);
+    toast.success("Image selected from library!");
+  };
+
   const VegMark = () => (
     <div className="w-3.5 h-3.5 border-2 border-emerald-600 flex items-center justify-center p-[1px] rounded-sm bg-white shadow-sm">
       <div className="w-full h-full bg-emerald-600 rounded-full"></div>
@@ -237,6 +267,13 @@ export default function EnterpriseMenuManager() {
     const matchesVeg = filterType === "ALL" ? true : filterType === "VEG" ? item.isVeg : !item.isVeg;
     return matchesSearch && matchesVeg;
   });
+
+  // Calculate unique categories for the asset library tabs
+  const assetCategories = ["ALL", ...Array.from(new Set(globalAssets.map(a => a.category)))];
+  const filteredAssets = globalAssets.filter(a => 
+    (assetCategoryFilter === "ALL" || a.category === assetCategoryFilter) && 
+    a.name.toLowerCase().includes(assetSearch.toLowerCase())
+  );
 
   return (
     <div className="h-screen bg-[#f2f9f5] flex flex-col overflow-hidden font-sans">
@@ -280,7 +317,6 @@ export default function EnterpriseMenuManager() {
                   onClick={() => handleCategoryClick(category.id)}
                   className={`group flex items-center justify-between p-3 rounded-xl cursor-pointer transition-all ${activeCategoryId === category.id ? 'bg-emerald-100/80 border border-emerald-300 shadow-sm' : 'hover:bg-emerald-50/50 border border-transparent'}`}
                 >
-                  {/* 🚨 TEXT UPGRADE: Categories font changed to extra-bold and spaced out */}
                   <span className={`font-extrabold text-[15px] tracking-wide ${activeCategoryId === category.id ? 'text-emerald-950' : 'text-emerald-800/70 group-hover:text-emerald-900'}`}>
                     {category.name}
                   </span>
@@ -301,11 +337,9 @@ export default function EnterpriseMenuManager() {
         {/* RIGHT PANE: Items Grid */}
         <main className="flex-1 bg-[#f2f9f5]/60 flex flex-col h-full relative overflow-hidden">
           
-          {/* Active Category Header & Filters */}
           {activeCategoryId && (
             <div className="bg-[#f9fdfa] border-b border-emerald-100 p-4 lg:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 flex-shrink-0 z-10 shadow-sm">
               <div>
-                {/* 🚨 TEXT UPGRADE: Header category font made massive, black, and tight */}
                 <h2 className="text-3xl font-black text-emerald-950 tracking-tighter">{categories.find(c => c.id === activeCategoryId)?.name}</h2>
                 <p className="text-xs font-bold text-emerald-600/70 mt-0.5">{activeItems.length} items inside</p>
               </div>
@@ -327,7 +361,6 @@ export default function EnterpriseMenuManager() {
             </div>
           )}
 
-          {/* Items Area */}
           <div className="flex-1 overflow-y-auto p-4 lg:p-8 custom-scrollbar">
             {!activeCategoryId ? (
               <div className="h-full flex flex-col items-center justify-center text-emerald-800/40">
@@ -363,7 +396,6 @@ export default function EnterpriseMenuManager() {
 
                     <div className="p-3 flex flex-col flex-1">
                       <div className="flex justify-between items-start gap-2 mb-1.5">
-                        {/* 🚨 TEXT UPGRADE: Item names are now huge, dark (slate-950), and prominent */}
                         <h3 className={`font-black text-base tracking-tight line-clamp-1 ${!item.isAvailable ? 'text-emerald-900/40 line-through' : 'text-slate-950'}`} title={item.name}>{item.name}</h3>
                         <span className="font-black text-emerald-950 text-sm bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">₹{item.price}</span>
                       </div>
@@ -448,8 +480,14 @@ export default function EnterpriseMenuManager() {
                 </div>
               </div>
 
+              {/* 🚨 THE NEW ASSET BROWSER BUTTON */}
               <div>
-                <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest mb-1">Image URL (Optional)</label>
+                <div className="flex justify-between items-end mb-1.5">
+                  <label className="block text-[10px] font-black text-emerald-700/60 uppercase tracking-widest">Image URL (Optional)</label>
+                  <button type="button" onClick={openAssetLibrary} className="text-[9px] font-black text-emerald-700 bg-emerald-100 hover:bg-emerald-200 px-2 py-1 rounded flex items-center gap-1 transition-colors shadow-sm">
+                    <Library size={10}/> Browse Global Library
+                  </button>
+                </div>
                 <input type="url" placeholder="https://example.com/image.jpg" value={formData.imageUrl} onChange={e => setFormData({...formData, imageUrl: e.target.value})} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-800 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors text-[10px] font-mono shadow-inner" />
               </div>
               
@@ -470,6 +508,79 @@ export default function EnterpriseMenuManager() {
                 {isSubmitting ? "Saving..." : (editingItem ? "Update Item ✓" : "Add to Menu 🍽️")}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* --- 🚨 THE GLOBAL ASSET LIBRARY MODAL (Floats above item modal) --- */}
+      {isAssetLibraryOpen && (
+        <div className="fixed inset-0 bg-emerald-950/80 backdrop-blur-md z-[80] flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-[#f8faf9] rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col border border-emerald-200 animate-slide-up">
+            
+            {/* Header */}
+            <div className="p-5 sm:p-6 border-b border-emerald-100 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white">
+              <div>
+                <h2 className="font-black text-xl text-emerald-950 flex items-center gap-2"><Library size={20} className="text-emerald-500"/> Global Image Library</h2>
+                <p className="text-[10px] font-bold text-emerald-600/60 uppercase tracking-widest mt-1">Select an HQ-approved image for your menu</p>
+              </div>
+              <div className="flex items-center gap-3 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-400" size={14} />
+                  <input type="text" placeholder="Search burgers, drinks..." value={assetSearch} onChange={(e) => setAssetSearch(e.target.value)} className="w-full pl-9 pr-3 py-2 bg-[#f9fdfa] border border-emerald-100 rounded-lg text-xs font-bold focus:border-emerald-500 focus:bg-white focus:outline-none transition-all shadow-inner" />
+                </div>
+                <button onClick={() => setIsAssetLibraryOpen(false)} className="w-9 h-9 flex items-center justify-center bg-white border border-emerald-100 rounded-full text-emerald-500 hover:text-emerald-800 hover:bg-emerald-50 font-black shrink-0">&times;</button>
+              </div>
+            </div>
+
+            {/* Category Pills */}
+            <div className="bg-white px-5 py-3 border-b border-emerald-50 flex gap-2 overflow-x-auto custom-scrollbar">
+              {assetCategories.map(cat => (
+                <button 
+                  key={cat} onClick={() => setAssetCategoryFilter(cat)}
+                  className={`px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-colors ${assetCategoryFilter === cat ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-500/30' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'}`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            {/* Asset Grid */}
+            <div className="flex-1 overflow-y-auto p-5 custom-scrollbar bg-[#f2f9f5]/50">
+              {isLoadingAssets ? (
+                <div className="flex flex-col items-center justify-center h-40">
+                  <Loader2 className="w-8 h-8 text-emerald-500 animate-spin mb-3" />
+                  <p className="text-[10px] font-black text-emerald-700/50 uppercase tracking-widest">Connecting to HQ...</p>
+                </div>
+              ) : filteredAssets.length === 0 ? (
+                <div className="text-center p-12 mt-4 bg-white rounded-2xl border border-emerald-100 max-w-md mx-auto">
+                  <ImageIcon size={48} className="mx-auto text-emerald-200 mb-3"/>
+                  <h3 className="text-lg font-black text-emerald-950 mb-1">No matches found</h3>
+                  <p className="text-xs text-emerald-600/70 font-medium">Try searching for a different food item or category.</p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                  {filteredAssets.map(asset => (
+                    <div 
+                      key={asset.id} 
+                      onClick={() => selectAsset(asset.imageUrl)}
+                      className="group bg-white border border-emerald-100 rounded-xl overflow-hidden cursor-pointer hover:border-emerald-400 hover:shadow-lg hover:shadow-emerald-500/10 transition-all flex flex-col"
+                    >
+                      <div className="h-28 w-full bg-emerald-50 overflow-hidden relative">
+                        <div className="absolute inset-0 bg-emerald-900/60 opacity-0 group-hover:opacity-100 transition-opacity z-10 flex items-center justify-center backdrop-blur-[2px]">
+                          <span className="bg-emerald-500 text-white text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg">Select Image</span>
+                        </div>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={asset.imageUrl} alt={asset.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" onError={(e) => e.currentTarget.src = 'https://via.placeholder.com/300x300?text=Invalid'} />
+                      </div>
+                      <div className="p-3 text-center bg-white border-t border-emerald-50">
+                        <h3 className="text-xs font-black text-emerald-950 truncate" title={asset.name}>{asset.name}</h3>
+                        <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest mt-0.5">{asset.category}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
