@@ -8,7 +8,7 @@ const NonVegMark = () => <div className="w-3 h-3 border-[1.5px] border-rose-500 
 export default function MenuScreen({
   hotelInfo, marketing, tableNumber, activeTab, setActiveTab, isSearchOpen, setIsSearchOpen, searchQuery, setSearchQuery, dietaryMode, setDietaryMode, 
   isVipModalOpen, setIsVipModalOpen, isFlashDealLive, formatTime, comboDeals, highlightedCampaigns, flashDealItems, categories, activeCategoryId, setActiveCategoryId, activeCategoryData, 
-  filteredActiveItems, visibleCount, setVisibleCount, expandedCategories, toggleCategoryExpand, cart, cartArray, totalItems, cartSubtotal, flashDiscountAmount,
+  filteredActiveItems, visibleCount, setVisibleCount, expandedCategories, toggleCategoryExpand, cart, setCart, cartArray, totalItems, cartSubtotal, flashDiscountAmount,
   addToCart, removeFromCart, setCheckoutPhase, customerStats, pastOrders, getDisplayPrice, getOriginalCrossedOutPrice, themePrimary, themeBg, itemsCache
 }: any) {
 
@@ -132,9 +132,9 @@ export default function MenuScreen({
                           <div className="p-2.5 flex flex-col flex-1 justify-between bg-slate-50/50">
                             <h3 className="text-[11px] md:text-[13px] font-black leading-tight text-slate-800 line-clamp-2 mb-2">{item.name}</h3>
                             <div className="flex flex-col gap-1.5 mt-auto border-t border-slate-200/50 pt-1.5">
-                              <div className="flex items-end gap-1">
-                                <span className={`font-black text-[13px] md:text-[15px] leading-none ${isFlash ? 'text-rose-600' : 'text-slate-900'}`}>₹{getDisplayPrice(item, false)}</span>
-                                {getOriginalCrossedOutPrice(item, false) && <span className="text-[8px] text-slate-400 line-through font-bold leading-none mb-[1px]">₹{getOriginalCrossedOutPrice(item, false)}</span>}
+                              <div className="flex items-end gap-1.5">
+                                <span className={`font-black text-[14px] md:text-[16px] leading-none ${isFlash ? 'text-rose-600' : 'text-slate-900'}`}>₹{getDisplayPrice(item, false)}</span>
+                                {getOriginalCrossedOutPrice(item, false) && <span className="text-[9px] text-rose-400 line-through font-black leading-none mb-[1px]">₹{getOriginalCrossedOutPrice(item, false)}</span>}
                               </div>
                               <div className="w-full"><CartControls item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} themePrimary={themePrimary} isComboContext={false} compact /></div>
                             </div>
@@ -219,7 +219,7 @@ export default function MenuScreen({
                                 <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} isFlash={flashDealItems?.some((f:any)=>f.id===item.id)} flashDiscount={marketing?.settings?.flashDealDiscount}/>
                               ))}
                             </div>
-                            {/* 🚨 TYPESCRIPT FIX APPLIED HERE: (prev: number) */}
+                            {/* 🚨 FIX: Explicitly typed prev as number to satisfy TypeScript */}
                             {!isExpanded && hiddenCount > 0 && (
                               <button onClick={() => setVisibleCount((prev: number) => prev + 12)} className="w-full md:max-w-xs mx-auto mt-6 py-3 bg-white border border-slate-200 text-slate-600 font-black text-[10px] uppercase tracking-widest rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm hover:shadow-md">
                                 <ChevronDown size={14}/> Show {hiddenCount} More
@@ -257,9 +257,10 @@ export default function MenuScreen({
                       <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total Paid</span>
                       <span className="text-base font-black text-slate-900">₹{order.totalAmount}</span>
                     </div>
+                    {/* 🚨 FIX: Using setCart which was added to props */}
                     <button onClick={() => {
                       const newCart = {...cart};
-                      if (order.items) order.items.forEach((oi: any) => { if(oi.menuItem?.isAvailable) newCart[oi.menuItem.id] = { item: oi.menuItem, pricePaid: getDisplayPrice(oi.menuItem), quantity: (newCart[oi.menuItem.id]?.quantity || 0) + oi.quantity }; });
+                      if (order.items) order.items.forEach((oi: any) => { if(oi.menuItem?.isAvailable) newCart[oi.menuItem.id] = { item: oi.menuItem, pricePaid: getDisplayPrice(oi.menuItem, false), quantity: (newCart[oi.menuItem.id]?.quantity || 0) + oi.quantity }; });
                       setCart(newCart); setActiveTab("MENU");
                     }} className="text-[9px] font-black bg-slate-900 text-white px-5 py-2.5 rounded-xl uppercase tracking-widest active:scale-95 transition-all shadow-md">Reorder</button>
                   </div>
@@ -325,7 +326,7 @@ export default function MenuScreen({
           <div className="flex justify-between items-center bg-[#0f172a] text-white p-2 pl-4 rounded-[1.5rem] shadow-[0_10px_40px_rgba(0,0,0,0.3)] backdrop-blur-xl border border-white/10">
             <div className="flex flex-col">
               <span className="text-[9px] font-black uppercase tracking-widest text-emerald-400">{totalItems} Item{totalItems > 1 ? 's' : ''}</span>
-              <span className="text-sm font-black tracking-tight mt-0.5">₹{subtotalToPay}</span>
+              <span className="text-sm font-black tracking-tight mt-0.5">₹{subtotalToPay} <span className="text-[8px] font-normal opacity-60 ml-0.5">+Taxes</span></span>
             </div>
             <button onClick={() => {
               if (!tableNumber) return alert("Please scan QR on table to order.");
