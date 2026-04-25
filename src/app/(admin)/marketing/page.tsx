@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { Megaphone, Percent, Gift, Search, ArrowLeft, Star, Clock, Tag, Plus, Check, Image as ImageIcon, Flame, Trash2, Loader2 } from "lucide-react";
+import { Megaphone, Percent, Gift, Search, ArrowLeft, Star, Clock, Tag, Plus, Check, Image as ImageIcon, Flame, Trash2, Loader2, AlertTriangle, X } from "lucide-react";
 import toast from "react-hot-toast";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
@@ -19,11 +19,16 @@ export default function MarketingDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   
   const [activeTab, setActiveTab] = useState("CAMPAIGNS");
+  
+  // 🚨 UI Animation States
   const [savingSection, setSavingSection] = useState<string | null>(null);
+  const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
+  
+  // 🚨 Custom Delete Modal State
+  const [itemToDelete, setItemToDelete] = useState<any>(null);
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [draftItem, setDraftItem] = useState<any>(null);
-  const [comboAdditions, setComboAdditions] = useState<string[]>([]);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"CHANGE_BASE" | "COMBO_ADDONS" | "FLASH_ITEMS">("CHANGE_BASE");
@@ -111,12 +116,16 @@ export default function MarketingDashboard() {
     } finally { setSavingSection(null); }
   };
 
-  // 🚨 NEW FUNCTION: Admin can instantly kill any campaign!
-  const stopCampaign = async (item: any) => {
-    if (!confirm(`Are you sure you want to remove the campaign for ${item.name}?`)) return;
+  // 🚨 ADVANCED UI DELETION: Confirms the modal, then triggers loading animation
+  const confirmAndStopCampaign = async () => {
+    if (!itemToDelete) return;
+    
+    setDeletingItemId(itemToDelete.id); // Trigger loader UI
+    const targetItem = itemToDelete;
+    setItemToDelete(null); // Close modal instantly so user sees the loader on the card
     
     const payloadItem = {
-      ...item,
+      ...targetItem,
       promotionLabel: "",
       promotionText: "",
       comboItemIds: "",
@@ -130,14 +139,19 @@ export default function MarketingDashboard() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: 'UPDATE_ITEMS', hotelId, payload: [payloadItem] })
       });
+      
       if (res.ok) {
-        toast.success(`${item.name} campaign stopped!`);
-        if (draftItem?.id === item.id) {
+        toast.success(`${targetItem.name} campaign removed!`);
+        if (draftItem?.id === targetItem.id) {
           setDraftItem({ ...draftItem, promotionLabel: "", promotionText: "", comboItemIds: "", comboBasePrice: 0, isHero: false, discountPrice: "" });
         }
         await fetchData(hotelId!);
-      } else toast.error("Failed to stop campaign");
-    } catch(e) {}
+      } else toast.error("Failed to remove campaign");
+    } catch(e) {
+        toast.error("Network error occurred.");
+    } finally {
+        setDeletingItemId(null); // End loader UI
+    }
   };
 
   const pushSettings = async (action: string, payload: any) => {
@@ -188,11 +202,10 @@ export default function MarketingDashboard() {
     (modalCat === "ALL" || i.categoryId === modalCat) && i.name.toLowerCase().includes(modalSearch.toLowerCase())
   );
 
-  // Filter items that have an active campaign
   const activeCampaignItems = items.filter(i => i.isHero || i.promotionLabel);
 
   return (
-    <div className="h-screen bg-[#f2f9f5] flex flex-col overflow-hidden font-sans">
+    <div className="h-screen bg-[#f2f9f5] flex flex-col overflow-hidden font-sans relative">
       
       <header className="h-16 flex-shrink-0 bg-[#f9fdfa] border-b border-emerald-100 shadow-sm flex items-center px-4 sm:px-6 z-20">
         <button onClick={() => router.push("/dashboard")} className="w-8 h-8 sm:w-10 sm:h-10 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-lg flex items-center justify-center transition-colors font-black shrink-0 mr-3 sm:mr-4">
@@ -226,7 +239,6 @@ export default function MarketingDashboard() {
         {activeTab === "CAMPAIGNS" && draftItem && (
           <div className="max-w-4xl mx-auto space-y-6">
             
-            {/* The Campaign Builder */}
             <div className="bg-white rounded-2xl border border-emerald-100 p-4 sm:p-6 lg:p-8 shadow-sm relative overflow-hidden animate-fade-in">
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 border-b border-emerald-50 pb-5 gap-4">
                 <div>
@@ -239,8 +251,8 @@ export default function MarketingDashboard() {
                     <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md uppercase tracking-widest">Base: ₹{draftItem.price}</span>
                   </div>
                 </div>
-                <button onClick={pushItemCampaign} disabled={savingSection === 'UPDATE_ITEMS'} className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-transform active:scale-95 shadow-md shadow-emerald-500/20 disabled:opacity-50">
-                  {savingSection === 'UPDATE_ITEMS' ? "Saving..." : "Save Campaign ✓"}
+                <button onClick={pushItemCampaign} disabled={savingSection === 'UPDATE_ITEMS'} className="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-transform active:scale-95 shadow-md shadow-emerald-500/20 disabled:opacity-70">
+                  {savingSection === 'UPDATE_ITEMS' ? <><Loader2 size={16} className="animate-spin"/> Saving...</> : "Save Campaign ✓"}
                 </button>
               </div>
 
@@ -306,7 +318,7 @@ export default function MarketingDashboard() {
               </div>
             </div>
 
-            {/* 🚨 NEW: ACTIVE CAMPAIGNS DASHBOARD */}
+            {/* 🚨 ACTIVE CAMPAIGNS DASHBOARD (with smart loading states) */}
             <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 lg:p-8 shadow-sm">
                <h2 className="text-lg font-black text-slate-900 mb-4 flex items-center gap-2"><Flame size={20} className="text-orange-500"/> Live Active Campaigns ({activeCampaignItems.length})</h2>
                
@@ -315,7 +327,7 @@ export default function MarketingDashboard() {
                ) : (
                  <div className="space-y-3">
                    {activeCampaignItems.map(item => (
-                     <div key={item.id} className="flex justify-between items-center p-3 sm:p-4 bg-slate-50 border border-slate-100 rounded-xl">
+                     <div key={item.id} className={`flex justify-between items-center p-3 sm:p-4 border rounded-xl transition-all duration-300 ${deletingItemId === item.id ? 'bg-rose-50 border-rose-200 opacity-70 scale-[0.98]' : 'bg-slate-50 border-slate-100 hover:border-slate-200 hover:shadow-sm'}`}>
                         <div>
                           <p className="text-sm font-black text-slate-800">{item.name}</p>
                           <div className="flex gap-2 mt-1">
@@ -323,7 +335,14 @@ export default function MarketingDashboard() {
                             {item.discountPrice && <span className="text-[9px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded uppercase tracking-widest">₹{item.discountPrice} Override</span>}
                           </div>
                         </div>
-                        <button onClick={() => stopCampaign(item)} className="text-rose-500 bg-rose-50 hover:bg-rose-100 p-2 rounded-lg transition-colors"><Trash2 size={16}/></button>
+                        
+                        <button 
+                          onClick={() => setItemToDelete(item)} 
+                          disabled={deletingItemId === item.id || deletingItemId !== null}
+                          className="flex items-center justify-center text-rose-500 bg-white border border-rose-200 hover:bg-rose-50 hover:border-rose-300 p-2.5 rounded-lg transition-all disabled:opacity-50 w-10 h-10 shadow-sm"
+                        >
+                          {deletingItemId === item.id ? <Loader2 size={18} className="animate-spin text-rose-600" /> : <Trash2 size={18} />}
+                        </button>
                      </div>
                    ))}
                  </div>
@@ -332,7 +351,7 @@ export default function MarketingDashboard() {
           </div>
         )}
 
-        {/* TAB 2 & TAB 3 LOGIC REMAINS IDENTICAL TO BEFORE */}
+        {/* TAB 2 & 3 (Unchanged logic, just keeping the loader UI smooth) */}
         {activeTab === "GLOBAL RULES" && (
           <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 animate-fade-in pb-10">
              
@@ -396,8 +415,8 @@ export default function MarketingDashboard() {
              </div>
 
              <div className="flex justify-end pt-2">
-               <button onClick={() => pushSettings('UPDATE_SETTINGS', settings)} disabled={!hasUnsavedSettings || savingSection === 'UPDATE_SETTINGS'} className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-transform active:scale-95 shadow-md disabled:opacity-50">
-                 {savingSection === 'UPDATE_SETTINGS' ? "Saving..." : "Save Global Rules ✓"}
+               <button onClick={() => pushSettings('UPDATE_SETTINGS', settings)} disabled={!hasUnsavedSettings || savingSection === 'UPDATE_SETTINGS'} className="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-transform active:scale-95 shadow-md disabled:opacity-70">
+                 {savingSection === 'UPDATE_SETTINGS' ? <><Loader2 size={16} className="animate-spin"/> Saving...</> : "Save Global Rules ✓"}
                </button>
              </div>
           </div>
@@ -448,8 +467,8 @@ export default function MarketingDashboard() {
               </div>
               
               <div className="flex justify-end pt-2">
-                <button onClick={() => pushSettings('UPDATE_LOYALTY', loyalty)} disabled={!hasUnsavedLoyalty || savingSection === 'UPDATE_LOYALTY'} className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-transform active:scale-95 shadow-md disabled:opacity-50">
-                  {savingSection === 'UPDATE_LOYALTY' ? "Saving..." : "Save Loyalty Rules ✓"}
+                <button onClick={() => pushSettings('UPDATE_LOYALTY', loyalty)} disabled={!hasUnsavedLoyalty || savingSection === 'UPDATE_LOYALTY'} className="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-8 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-transform active:scale-95 shadow-md disabled:opacity-70">
+                  {savingSection === 'UPDATE_LOYALTY' ? <><Loader2 size={16} className="animate-spin"/> Saving...</> : "Save Loyalty Rules ✓"}
                 </button>
               </div>
             </div>
@@ -457,7 +476,38 @@ export default function MarketingDashboard() {
         )}
       </div>
 
-      {/* GOD-LEVEL UNIVERSAL ITEM SELECTION MODAL */}
+      {/* 🚨 NEW: CUSTOM DELETE CONFIRMATION MODAL */}
+      {itemToDelete && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-sm overflow-hidden animate-slide-up border border-slate-100">
+            <div className="bg-rose-50 p-6 flex flex-col items-center text-center border-b border-rose-100">
+              <div className="w-16 h-16 bg-rose-100 text-rose-500 rounded-full flex items-center justify-center mb-4 shadow-inner">
+                <AlertTriangle size={32} />
+              </div>
+              <h2 className="text-xl font-black text-rose-950 tracking-tight">Remove Campaign?</h2>
+              <p className="text-xs font-bold text-rose-600/80 mt-2 px-4">
+                You are about to stop the campaign for <span className="text-rose-700 font-black">"{itemToDelete.name}"</span>. It will revert to a normal item.
+              </p>
+            </div>
+            <div className="p-4 flex gap-3 bg-slate-50">
+              <button 
+                onClick={() => setItemToDelete(null)} 
+                className="flex-1 bg-white border border-slate-200 text-slate-600 font-black py-3 rounded-xl hover:bg-slate-50 active:scale-95 transition-all text-xs uppercase tracking-widest"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={confirmAndStopCampaign} 
+                className="flex-1 bg-rose-600 hover:bg-rose-700 text-white font-black py-3 rounded-xl active:scale-95 transition-all shadow-md shadow-rose-500/30 text-xs uppercase tracking-widest"
+              >
+                Yes, Remove It
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* UNIVERSAL ITEM SELECTION MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-emerald-950/80 backdrop-blur-md z-[90] flex items-center justify-center p-3 sm:p-6 animate-fade-in">
           <div className="bg-[#f8faf9] rounded-3xl shadow-2xl w-full max-w-4xl h-[90vh] md:h-[80vh] flex flex-col border border-emerald-200 overflow-hidden animate-slide-up">
@@ -468,7 +518,7 @@ export default function MarketingDashboard() {
                   {modalMode === 'CHANGE_BASE' ? 'Select Base Item' : modalMode === 'COMBO_ADDONS' ? 'Select Combo Add-ons' : 'Select Flash Deal Items'}
                 </h2>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="w-8 h-8 bg-white border border-emerald-100 text-emerald-400 rounded-full flex items-center justify-center font-black hover:bg-emerald-50 hover:text-emerald-800 shrink-0 shadow-sm">&times;</button>
+              <button onClick={() => setIsModalOpen(false)} className="w-8 h-8 bg-white border border-emerald-100 text-emerald-400 rounded-full flex items-center justify-center font-black hover:bg-emerald-50 hover:text-emerald-800 shrink-0 shadow-sm"><X size={16}/></button>
             </div>
 
             <div className="bg-white px-4 py-2 border-b border-emerald-50 flex gap-2 overflow-x-auto custom-scrollbar shrink-0">
