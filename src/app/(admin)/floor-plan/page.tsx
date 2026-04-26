@@ -61,7 +61,7 @@ export default function SmartFloorPlan() {
     if (hotelId) {
       fetch(`${BACKEND_URL}/api/revenue?hotelId=${hotelId}&_t=${Date.now()}_${Math.random()}`, { cache: 'no-store' })
         .then(res => res.json())
-        .then(data => {
+        .then((data: any) => { // Added TypeScript typing here
            setTodaysRevenue(data.stats?.todayRevenue || 0);
         })
         .catch(() => {});
@@ -71,8 +71,10 @@ export default function SmartFloorPlan() {
   useEffect(() => {
     if (!hotelId) return;
 
-    const handleRealtimePing = (payload) => {
+    // 🚨 TS FIX: Added ': any' to payload to fix the build error
+    const handleRealtimePing = (payload: any) => {
       if (payload.table === 'Order' || payload.table === 'orders') {
+        console.log("🔔 Floor Plan Ping! Table changed, fetching fresh data...");
         fetchFloorPlanAndOrders(hotelId);
       }
     };
@@ -80,7 +82,7 @@ export default function SmartFloorPlan() {
     const channel = supabase
       .channel(`smart-floor-plan-${hotelId}`)
       .on('postgres_changes', { event: '*', schema: 'public' }, handleRealtimePing)
-      .subscribe((status) => {
+      .subscribe((status: any) => { // Added TypeScript typing here
          if (status === 'SUBSCRIBED') console.log("✅ Floor Plan is Live & Listening!");
       });
       
@@ -113,11 +115,11 @@ export default function SmartFloorPlan() {
       });
       
       if (newStatus === "COMPLETED") {
-        const remainingOrders = activeOrders.filter(o => String(o.tableNumber) === String(tableNumber) && o.id !== orderId);
+        const remainingOrders = activeOrders.filter((o: any) => String(o.tableNumber) === String(tableNumber) && o.id !== orderId);
         if (remainingOrders.length === 0) {
           await fetch(`${BACKEND_URL}/api/floor-plan/edit-seats`, {
             method: "PATCH", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ tableId: tableUuid, capacity: floorPlan.find(t=>t.id === tableUuid).capacity, occupiedSeats: 0 })
+            body: JSON.stringify({ tableId: tableUuid, capacity: floorPlan.find((t: any)=>t.id === tableUuid).capacity, occupiedSeats: 0 })
           });
         }
       }
@@ -158,10 +160,10 @@ export default function SmartFloorPlan() {
   );
 
   const totalTables = floorPlan.length;
-  const occupiedTables = floorPlan.filter(t => activeOrders.some(o => String(o.tableNumber) === String(t.number)) || t.occupiedSeats > 0).length;
-  const currentRevenue = activeOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-  const totalChairs = floorPlan.reduce((sum, t) => sum + (t.capacity || 4), 0);
-  const filledChairs = floorPlan.reduce((sum, t) => sum + (t.occupiedSeats || 0), 0);
+  const occupiedTables = floorPlan.filter((t: any) => activeOrders.some((o: any) => String(o.tableNumber) === String(t.number)) || t.occupiedSeats > 0).length;
+  const currentRevenue = activeOrders.reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
+  const totalChairs = floorPlan.reduce((sum: number, t: any) => sum + (t.capacity || 4), 0);
+  const filledChairs = floorPlan.reduce((sum: number, t: any) => sum + (t.occupiedSeats || 0), 0);
   const emptyChairs = totalChairs - filledChairs;
 
   // Reusable Smooth SVG Spinner for Buttons
@@ -220,14 +222,14 @@ export default function SmartFloorPlan() {
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
-            {floorPlan.map((table) => {
+            {floorPlan.map((table: any) => { // Added TypeScript typing here
               
-              const tableOrders = activeOrders.filter(o => String(o.tableNumber) === String(table.number));
+              const tableOrders = activeOrders.filter((o: any) => String(o.tableNumber) === String(table.number));
               const isAvailable = tableOrders.length === 0;
-              const isPreparing = tableOrders.some(o => o.status === "PREPARING");
-              const isReady = tableOrders.some(o => o.status === "READY");
+              const isPreparing = tableOrders.some((o: any) => o.status === "PREPARING");
+              const isReady = tableOrders.some((o: any) => o.status === "READY");
 
-              const totalTableBill = tableOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+              const totalTableBill = tableOrders.reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
 
               const bgClass = isAvailable ? "bg-white border-slate-200 shadow-sm hover:shadow-md" : 
                               isPreparing ? "bg-amber-50 border-amber-300 shadow-md" : 
@@ -259,7 +261,7 @@ export default function SmartFloorPlan() {
                      </div>
                   ) : (
                      <div className="flex-1 flex flex-col gap-2 overflow-y-auto custom-scrollbar my-2 max-h-[140px] pr-1">
-                        {tableOrders.map(order => {
+                        {tableOrders.map((order: any) => { // Added TypeScript typing here
                           const isOrdPreparing = order.status === "PREPARING";
                           const isOrdReady = order.status === "READY";
                           const isOrdServed = order.status === "SERVED";
