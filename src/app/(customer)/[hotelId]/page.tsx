@@ -38,7 +38,9 @@ export default function CustomerApp() {
   const [ordersPage, setOrdersPage] = useState<number>(1);
   const [hasMoreOrders, setHasMoreOrders] = useState<boolean>(false);
   const [isFetchingMore, setIsFetchingMore] = useState<boolean>(false);
-  const [customerStats, setCustomerStats] = useState<{ visits: number; spent: number }>({ visits: 0, spent: 0 });
+  
+  // 🚨 FIX: Safely track ALL 4 variables sent by the backend!
+  const [customerStats, setCustomerStats] = useState<{ visits: number; spent: number; streakVisits: number; streakSpent: number }>({ visits: 0, spent: 0, streakVisits: 0, streakSpent: 0 });
   
   const [cart, setCart] = useState<any>({});
   const [checkoutPhase, setCheckoutPhase] = useState<string>("IDLE");
@@ -127,7 +129,13 @@ export default function CustomerApp() {
           });
         }
         setHasMoreOrders(data.hasMore || false);
-        setCustomerStats({ visits: data.totalVisits || 0, spent: data.totalSpent || 0 });
+        // 🚨 FIX: Mapping all 4 variables. visits/spent for Profile, streakVisits/streakSpent for VIP Goal!
+        setCustomerStats({ 
+          visits: data.totalVisits || 0, 
+          spent: data.totalSpent || 0,
+          streakVisits: data.streakVisits || 0,
+          streakSpent: data.streakSpent || 0
+        });
       }
     } catch (err) {}
   };
@@ -300,6 +308,9 @@ export default function CustomerApp() {
       quantity: cartItem.quantity 
     }));
     
+    // 🚨 SEND SECURE VIP TRIGGER TO BACKEND
+    const isVipUsed = appliedCoupon && appliedCoupon.code === (marketing?.loyalty?.couponCode || 'VIP_REWARD');
+
     try {
       const res = await fetch(`${BACKEND_URL}/api/orders`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -310,7 +321,8 @@ export default function CustomerApp() {
           totalAmount: grandTotal, 
           customerId: customer.id, 
           paymentMethod,
-          paymentStatus: paymentMethod === "CASH" ? "PENDING" : "COMPLETED" 
+          paymentStatus: paymentMethod === "CASH" ? "PENDING" : "COMPLETED",
+          vipRewardUsed: !!isVipUsed  
         })
       });
 
@@ -321,14 +333,8 @@ export default function CustomerApp() {
          return; 
       }
 
-      // 🚨 SMART LOYALTY RESET: If they used the reward, log it so the progress bar resets from scratch!
-      if (appliedCoupon && appliedCoupon.code === (marketing?.loyalty?.couponCode || 'VIP_REWARD')) {
-         const usedRewards = parseInt(localStorage.getItem(`vip_used_${customer?.id}`) || '0');
-         localStorage.setItem(`vip_used_${customer?.id}`, (usedRewards + 1).toString());
-      }
-
       setOrdersPage(1);
-      await fetchMyOrders(1);
+      await fetchMyOrders(1); 
       setCart({}); setAppliedCoupon(null); setCouponInput(""); setIsProcessingPayment(false); setCheckoutPhase("SUCCESS");
     } catch (error) {
       toast.error("Network Error! Could not reach the server.");

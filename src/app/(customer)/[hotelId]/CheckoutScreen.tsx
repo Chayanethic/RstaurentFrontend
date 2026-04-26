@@ -12,14 +12,13 @@ export default function CheckoutScreen({
   customerStats, customer
 }: any) {
 
-  // 🚨 VIP GOAL CALCULATIONS FOR SMART CHECKOUT INTERCEPT
+  // 🚨 SMART PURE-BACKEND VIP GOAL CHECKER
   const isSpentBased = marketing?.loyalty?.conditionType === 'SPENT' || marketing?.loyalty?.minSpent > 0;
   const safeGoal = isSpentBased ? (marketing?.loyalty?.minSpent || marketing?.loyalty?.targetSpent || 5000) : (marketing?.loyalty?.minVisits || marketing?.loyalty?.targetVisits || 5);
-  const currentValue = isSpentBased ? (customerStats?.spent || 0) : (customerStats?.visits || 0);
   
-  const usedRewards = parseInt(typeof window !== 'undefined' ? localStorage.getItem(`vip_used_${customer?.id}`) || '0' : '0');
-  const earnedRewards = Math.floor(currentValue / safeGoal);
-  const isGoalMet = earnedRewards > usedRewards;
+  // 🚨 FIX: Uses STREAK stats for the progress bar (resets to 0) instead of the ALL-TIME stat!
+  const currentValue = isSpentBased ? (customerStats?.streakSpent || 0) : (customerStats?.streakVisits || 0);
+  const isGoalMet = currentValue >= safeGoal && currentValue > 0;
 
   // 🚨 RAZORPAY SCRIPT LOADER
   const loadRazorpayScript = () => {

@@ -23,20 +23,15 @@ export default function MenuScreen({
   const isEntireMenuFlashDeal = isFlashDealLive() && marketing?.settings?.flashDealType === 'ENTIRE_MENU';
   const subtotalToPay = Math.max(0, cartSubtotal - flashDiscountAmount);
 
-  // 🚨 SMART STATELESS VIP GOAL CALCULATOR
+  // 🚨 SMART PURE-BACKEND VIP GOAL CALCULATOR
   const isSpentBased = marketing?.loyalty?.conditionType === 'SPENT' || marketing?.loyalty?.minSpent > 0;
   const safeGoal = isSpentBased ? (marketing?.loyalty?.minSpent || marketing?.loyalty?.targetSpent || 5000) : (marketing?.loyalty?.minVisits || marketing?.loyalty?.targetVisits || 5);
-  const currentValue = isSpentBased ? (customerStats?.spent || 0) : (customerStats?.visits || 0);
-
-  // Track how many rewards they already claimed locally
-  const usedRewards = parseInt(typeof window !== 'undefined' ? localStorage.getItem(`vip_used_${customer?.id}`) || '0' : '0');
-  const earnedRewards = Math.floor(currentValue / safeGoal);
-  const isGoalMet = earnedRewards > usedRewards;
   
-  // Automatically calculate progress towards the *next* cycle after a reward is used
-  let progressValue = currentValue - (usedRewards * safeGoal);
-  if (isGoalMet) progressValue = safeGoal; // Pin to 100% if the reward is waiting to be claimed
-  const progressPercent = Math.min(100, Math.max(0, (progressValue / safeGoal) * 100));
+  // 🚨 FIX: Uses STREAK stats for the progress bar (resets to 0) instead of the ALL-TIME stat!
+  const currentValue = isSpentBased ? (customerStats?.streakSpent || 0) : (customerStats?.streakVisits || 0);
+
+  const isGoalMet = currentValue >= safeGoal && currentValue > 0;
+  const progressPercent = Math.min(100, Math.max(0, (currentValue / safeGoal) * 100));
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden w-full relative animate-fade-in z-10 bg-slate-50">
@@ -259,8 +254,9 @@ export default function MenuScreen({
                     </div>
                   </div>
                   <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 flex flex-col items-center relative z-10">
+                      {/* 🚨 FIX: Safely uses customerStats.spent (All-Time Spend) */}
                       <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest">Total Spent</span>
-                      <span className="text-sm font-black">₹{customerStats.spent}</span>
+                      <span className="text-sm font-black">₹{customerStats?.spent || 0}</span>
                   </div>
                 </div>
               )}
@@ -289,7 +285,6 @@ export default function MenuScreen({
                         <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total Paid</span>
                         <span className="text-base font-black text-slate-900">₹{order.totalAmount}</span>
                       </div>
-                      
                       <button onClick={() => {
                         if (typeof setCart === 'function') {
                           const newCart = {...cart};
@@ -414,7 +409,6 @@ export default function MenuScreen({
         </div>
       </div>
 
-      {/* 🚨 VIP REWARDS MODAL WITH SMART GOAL LOOPING */}
       {isVipModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-sm overflow-hidden flex flex-col animate-slide-up relative border border-slate-100">
@@ -430,12 +424,14 @@ export default function MenuScreen({
             <div className="p-6 space-y-5">
               <div className="flex justify-between items-center bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                  <div className="flex flex-col">
-                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Total Visits</span>
+                    {/* 🚨 FIX: Safely uses customerStats.visits (All-Time) */}
+                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">All-Time Visits</span>
                     <span className="text-3xl font-black text-slate-900 leading-none">{customerStats?.visits || 0}</span>
                  </div>
                  <div className="w-px h-10 bg-slate-200"></div>
                  <div className="flex flex-col text-right">
-                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Total Spent</span>
+                    {/* 🚨 FIX: Safely uses customerStats.spent (All-Time) */}
+                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">All-Time Spent</span>
                     <span className="text-3xl font-black text-slate-900 leading-none">₹{customerStats?.spent || 0}</span>
                  </div>
               </div>
@@ -457,7 +453,7 @@ export default function MenuScreen({
                     {!isGoalMet ? (
                        <div className="flex justify-between items-center mt-1">
                          <p className="text-[9px] font-black uppercase tracking-widest text-amber-800">
-                            Progress: {isSpentBased ? `₹${progressValue}` : progressValue} / {isSpentBased ? `₹${safeGoal}` : safeGoal}
+                            Progress: {isSpentBased ? `₹${currentValue}` : currentValue} / {isSpentBased ? `₹${safeGoal}` : safeGoal}
                          </p>
                          <p className="text-[9px] font-black uppercase tracking-widest text-amber-800">Reward Pending</p>
                        </div>
@@ -493,6 +489,7 @@ export default function MenuScreen({
         </div>
       )}
 
+      {/* ALL CAMPAIGNS MODAL */}
       {isSpecialsModalOpen && (
         <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
           <div className="bg-[#fafafa] rounded-t-[2rem] sm:rounded-3xl shadow-2xl w-full max-w-3xl h-[85vh] sm:h-[80vh] overflow-hidden flex flex-col animate-slide-up relative">
