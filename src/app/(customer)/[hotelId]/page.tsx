@@ -193,15 +193,58 @@ export default function CustomerApp() {
     }
   }, [customer?.id, hotelId]); 
 
-  const handleSendOTP = async (e: React.FormEvent<HTMLFormElement>) => {
+       const handleSendOTP = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (phone.length < 10 || !name) return alert("Enter valid details.");
+    if (phone.length < 10 || !name) {
+      toast.error("Please enter a valid Name and Phone Number.");
+      return; 
+    }
+    
     setIsAuthenticating(true);
     try {
-      const res = await fetch(`${BACKEND_URL}/api/customer/auth`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "SEND_OTP", phone }) });
+      const res = await fetch(`${BACKEND_URL}/api/customer/auth`, { 
+        method: "POST", 
+        headers: { "Content-Type": "application/json" }, 
+        body: JSON.stringify({ action: "SEND_OTP", phone, name }) 
+      });
+      
       const data = await res.json();
-      if (data.success) { setAuthStep("OTP"); alert(`TEST MODE OTP: ${data.testOtp}`); }
-    } catch(err) {}
+      
+      if (data.success) { 
+        setAuthStep("OTP"); 
+        
+        // 🚨 SMART TOAST: Detects if Backend is in Test Mode or Production Mode!
+        if (data.testOtp) {
+          // TEST MODE: Shows the OTP so you can easily type it in while testing
+          toast.success(`TEST OTP: ${data.testOtp}`, {
+            icon: '🛠️',
+            duration: 8000,
+            style: {
+              borderRadius: '12px',
+              background: '#f59e0b', // Amber warning color
+              color: '#fff',
+              fontWeight: '900',
+              letterSpacing: '2px'
+            },
+          });
+        } else {
+          // PRODUCTION MODE: Hides the OTP, acts like a real app
+          toast.success(`OTP successfully sent to +91 ${phone}`, {
+            icon: '📱',
+            style: {
+              borderRadius: '10px',
+              background: '#333',
+              color: '#fff',
+            },
+          });
+        }
+        
+      } else {
+        toast.error(data.error || "Failed to send OTP. Please try again.");
+      }
+    } catch(err) {
+      toast.error("Network Error. Please check your connection.");
+    }
     setIsAuthenticating(false);
   };
 
