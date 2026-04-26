@@ -35,6 +35,9 @@ export default function CustomerApp() {
   const [campaigns, setCampaigns] = useState<any[]>([]);
 
   const [pastOrders, setPastOrders] = useState<any[]>([]);
+  const [ordersPage, setOrdersPage] = useState<number>(1);
+  const [hasMoreOrders, setHasMoreOrders] = useState<boolean>(false);
+  const [isFetchingMore, setIsFetchingMore] = useState<boolean>(false);
   const [customerStats, setCustomerStats] = useState<{ visits: number; spent: number }>({ visits: 0, spent: 0 });
   
   const [cart, setCart] = useState<any>({});
@@ -108,19 +111,41 @@ export default function CustomerApp() {
 
   useEffect(() => { setVisibleCount(12); }, [activeCategoryId, searchQuery, dietaryMode]);
 
-  const fetchMyOrders = async () => {
+  const fetchMyOrders = async (pageNum = 1) => {
     if (!customer?.id || !hotelId) return;
     try {
-      const res = await fetch(`${BACKEND_URL}/api/orders?customerId=${customer.id}&hotelId=${hotelId}&page=1&limit=5`, { cache: 'no-store' });
+      const res = await fetch(`${BACKEND_URL}/api/orders?customerId=${customer.id}&hotelId=${hotelId}&page=${pageNum}&limit=5`, { cache: 'no-store' });
       const data = await res.json();
       if (data && data.orders) {
-        setPastOrders(data.orders);
+        if (pageNum === 1) {
+          setPastOrders(data.orders);
+        } else {
+          setPastOrders(prev => {
+            const existingIds = new Set(prev.map(o => o.id));
+            const newOrders = data.orders.filter((o:any) => !existingIds.has(o.id));
+            return [...prev, ...newOrders];
+          });
+        }
+        setHasMoreOrders(data.hasMore || false);
         setCustomerStats({ visits: data.totalVisits || 0, spent: data.totalSpent || 0 });
       }
     } catch (err) {}
   };
 
-  useEffect(() => { fetchMyOrders(); }, [customer?.id, hotelId]); 
+  const loadMoreOrders = async () => {
+    setIsFetchingMore(true);
+    const nextPage = ordersPage + 1;
+    setOrdersPage(nextPage);
+    await fetchMyOrders(nextPage);
+    setIsFetchingMore(false);
+  };
+
+  useEffect(() => { 
+    if (customer?.id && hotelId) {
+      setOrdersPage(1);
+      fetchMyOrders(1); 
+    }
+  }, [customer?.id, hotelId]); 
 
   const handleSendOTP = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -143,7 +168,7 @@ export default function CustomerApp() {
       if (data.success) {
         setCustomer(data.customer);
         localStorage.setItem(`customer_session_${hotelId}`, JSON.stringify(data.customer));
-        setTimeout(() => fetchMyOrders(), 500); 
+        setTimeout(() => { setOrdersPage(1); fetchMyOrders(1); }, 500); 
       } else alert("Invalid OTP.");
     } catch(err) {}
     setIsAuthenticating(false);
@@ -169,29 +194,19 @@ export default function CustomerApp() {
     return startMins <= endMins ? (currentMins >= startMins && currentMins <= endMins) : (currentMins >= startMins || currentMins <= endMins);
   };
 
-  // 🚨 CONTEXTUAL PRICING: Knows if it's rendered as a Combo or a Single Item!
   const getDisplayPrice = (item: any, isComboContext: boolean = false): number => {
     if (!item) return 0;
-    
-    // 1. If rendering explicitly as a Combo Deal, IGNORE Flash Deals!
     if (isComboContext) {
-      return item.discountPrice && !isNaN(parseFloat(item.discountPrice)) 
-        ? parseFloat(item.discountPrice) 
-        : (item.comboBasePrice || item.price);
+      return item.discountPrice && !isNaN(parseFloat(item.discountPrice)) ? parseFloat(item.discountPrice) : (item.comboBasePrice || item.price);
     }
-
-    // 2. If rendering as a regular item, apply Flash Deals securely
     if (isFlashDealLive() && marketing?.settings?.flashDealDiscount) {
       if (marketing.settings.flashDealType === 'ENTIRE_MENU' || (marketing.settings.flashDealType === 'SPECIFIC_ITEMS' && marketing.settings.flashDealItemIds?.includes(item.id))) {
         return Math.floor(item.price - (item.price * (marketing.settings.flashDealDiscount / 100)));
       }
     }
-
-    // 3. Normal Single Item Override (Ignores combo discounts if not in combo context)
     if (item.promotionLabel !== 'Combo Deal' && item.discountPrice && !isNaN(parseFloat(item.discountPrice))) {
       return parseFloat(item.discountPrice);
     }
-    
     return item.price || 0;
   };
 
@@ -203,7 +218,6 @@ export default function CustomerApp() {
     return null;
   };
 
-  // 🚨 CONTEXTUAL CART: Prevents Single Items and Combos from overwriting each other
   const safeCart = cart || {};
   const cartArray = Object.values(safeCart);
   const totalItems: number = cartArray.reduce((sum: number, item: any) => sum + (item?.quantity || 0), 0);
@@ -216,7 +230,7 @@ export default function CustomerApp() {
       ...prev, 
       [cartKey]: { 
         item, 
-        isComboContext, // Pass context into checkout!
+        isComboContext, 
         pricePaid: getDisplayPrice(item, isComboContext), 
         quantity: (prev[cartKey]?.quantity || 0) + 1 
       } 
@@ -258,8 +272,12 @@ export default function CustomerApp() {
 
   const handleApplyCoupon = () => {
     if (!couponInput) return;
-    if (marketing?.loyalty?.isActive && marketing?.loyalty?.rewardType === 'COUPON' && marketing?.loyalty?.couponCode === couponInput) {
-      setAppliedCoupon({ type: 'FLAT', value: marketing.loyalty.rewardValue });
+    if (marketing?.loyalty?.isActive && marketing?.loyalty?.couponCode === couponInput) {
+      setAppliedCoupon({ 
+        type: marketing?.loyalty?.rewardDiscountType || (marketing?.loyalty?.rewardType === 'PERCENTAGE' ? 'PERCENTAGE' : 'FLAT'), 
+        value: marketing.loyalty.rewardValue || 0,
+        code: couponInput 
+      });
       toast.success("Coupon Applied!");
     } else {
       toast.error("Invalid or expired coupon.");
@@ -275,7 +293,7 @@ export default function CustomerApp() {
 
   const grandTotal: number = Math.max(0, taxableAmount + totalTaxAmount - discountAmount);
 
- const processFinalOrder = async () => {
+  const processFinalOrder = async () => {
     setIsProcessingPayment(true);
     const orderItems = Object.entries(safeCart).map(([cartKey, cartItem]: [string, any]) => ({ 
       menuItemId: cartItem.item.id, 
@@ -292,19 +310,25 @@ export default function CustomerApp() {
           totalAmount: grandTotal, 
           customerId: customer.id, 
           paymentMethod,
-          paymentStatus: paymentMethod === "CASH" ? "PENDING" : "COMPLETED" // 🚨 Revenue tracker!
+          paymentStatus: paymentMethod === "CASH" ? "PENDING" : "COMPLETED" 
         })
       });
 
       if (!res.ok) {
-         // 🚨 BUG FIXED: Stop execution and show the REAL database error!
          const err = await res.json();
          toast.error("Order Failed: " + (err.details || err.error || "Please try again."));
          setIsProcessingPayment(false);
          return; 
       }
 
-      await fetchMyOrders();
+      // 🚨 SMART LOYALTY RESET: If they used the reward, log it so the progress bar resets from scratch!
+      if (appliedCoupon && appliedCoupon.code === (marketing?.loyalty?.couponCode || 'VIP_REWARD')) {
+         const usedRewards = parseInt(localStorage.getItem(`vip_used_${customer?.id}`) || '0');
+         localStorage.setItem(`vip_used_${customer?.id}`, (usedRewards + 1).toString());
+      }
+
+      setOrdersPage(1);
+      await fetchMyOrders(1);
       setCart({}); setAppliedCoupon(null); setCouponInput(""); setIsProcessingPayment(false); setCheckoutPhase("SUCCESS");
     } catch (error) {
       toast.error("Network Error! Could not reach the server.");
@@ -369,9 +393,11 @@ export default function CustomerApp() {
           isFlashDealLive={isFlashDealLive} formatTime={formatTime} comboDeals={comboDeals} highlightedCampaigns={highlightedCampaigns} flashDealItems={flashDealItems}
           categories={categories} activeCategoryId={activeCategoryId} setActiveCategoryId={setActiveCategoryId} activeCategoryData={activeCategoryData}
           filteredActiveItems={filteredActiveItems} visibleCount={visibleCount} setVisibleCount={setVisibleCount} expandedCategories={expandedCategories} toggleCategoryExpand={toggleCategoryExpand}
-          cart={cart} cartArray={cartArray} totalItems={totalItems} cartSubtotal={cartSubtotal} flashDiscountAmount={flashDiscountAmount}
+          cart={cart} setCart={setCart} cartArray={cartArray} totalItems={totalItems} cartSubtotal={cartSubtotal} flashDiscountAmount={flashDiscountAmount}
           addToCart={addToCart} removeFromCart={removeFromCart} setCheckoutPhase={setCheckoutPhase} customerStats={customerStats} pastOrders={pastOrders} 
           getDisplayPrice={getDisplayPrice} getOriginalCrossedOutPrice={getOriginalCrossedOutPrice} themePrimary={themePrimary} themeBg={themeBg} itemsCache={itemsCache}
+          customer={customer} hasMoreOrders={hasMoreOrders} loadMoreOrders={loadMoreOrders} isFetchingMore={isFetchingMore}
+          appliedCoupon={appliedCoupon} setAppliedCoupon={setAppliedCoupon}
         />
       )}
 
@@ -382,6 +408,7 @@ export default function CustomerApp() {
           cartArray={cartArray} cartSubtotal={cartSubtotal} taxBreakdown={taxBreakdown} flashDiscountAmount={flashDiscountAmount} discountAmount={discountAmount} grandTotal={grandTotal} formatTime={formatTime}
           paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} processFinalOrder={processFinalOrder} isProcessingPayment={isProcessingPayment} 
           fileInputRef={fileInputRef} handleSelfieCapture={handleSelfieCapture} 
+          customerStats={customerStats} customer={customer} 
         />
       )}
 

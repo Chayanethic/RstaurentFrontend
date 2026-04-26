@@ -1,6 +1,7 @@
 "use client";
 import React, { useState } from "react";
-import { Search, ShoppingCart, User, X, Sparkles, Clock, ChevronDown, ChevronUp, Flame, ChevronRight, Megaphone, Zap, Gift, Star, Crown, Timer, Receipt, Plus, ArrowRight } from "lucide-react";
+import { Search, ShoppingCart, User, X, Sparkles, Clock, ChevronDown, ChevronUp, Flame, ChevronRight, Megaphone, Zap, Gift, Star, Crown, Timer, Receipt, Plus, ArrowRight, CheckCircle2 } from "lucide-react";
+import toast from "react-hot-toast";
 
 const VegMark = () => <div className="w-3 h-3 border-[1.5px] border-emerald-500 flex items-center justify-center p-[1px] rounded-[3px] bg-white shadow-sm shrink-0"><div className="w-full h-full bg-emerald-500 rounded-[1px]"></div></div>;
 const NonVegMark = () => <div className="w-3 h-3 border-[1.5px] border-rose-500 flex items-center justify-center p-[1px] rounded-[3px] bg-white shadow-sm shrink-0"><div className="w-full h-full bg-rose-500 rounded-[1px]"></div></div>;
@@ -9,13 +10,12 @@ export default function MenuScreen({
   hotelInfo, marketing, tableNumber, activeTab, setActiveTab, isSearchOpen, setIsSearchOpen, searchQuery, setSearchQuery, dietaryMode, setDietaryMode, 
   isVipModalOpen, setIsVipModalOpen, isFlashDealLive, formatTime, comboDeals, highlightedCampaigns, flashDealItems, categories, activeCategoryId, setActiveCategoryId, activeCategoryData, 
   filteredActiveItems, visibleCount, setVisibleCount, expandedCategories, toggleCategoryExpand, cart, setCart, cartArray, totalItems, cartSubtotal, flashDiscountAmount,
-  addToCart, removeFromCart, setCheckoutPhase, customerStats, pastOrders, getDisplayPrice, getOriginalCrossedOutPrice, themePrimary, themeBg, itemsCache
+  addToCart, removeFromCart, setCheckoutPhase, customerStats, pastOrders, getDisplayPrice, getOriginalCrossedOutPrice, themePrimary, themeBg, itemsCache,
+  customer, hasMoreOrders, loadMoreOrders, isFetchingMore, appliedCoupon, setAppliedCoupon
 }: any) {
 
-  // 🚨 UI STATE FOR CAMPAIGNS MODAL
   const [isSpecialsModalOpen, setIsSpecialsModalOpen] = useState(false);
 
-  // Combine Heroes, Chef Specials, and Flash Deals into one master array, removing duplicates
   const allSpecials = [...(flashDealItems || []), ...(highlightedCampaigns || [])].filter((v, i, a) => a.findIndex(t => (t.id === v.id)) === i);
   const topSpecials = allSpecials.slice(0, 6); 
   const hasMoreSpecials = allSpecials.length > 6;
@@ -23,10 +23,24 @@ export default function MenuScreen({
   const isEntireMenuFlashDeal = isFlashDealLive() && marketing?.settings?.flashDealType === 'ENTIRE_MENU';
   const subtotalToPay = Math.max(0, cartSubtotal - flashDiscountAmount);
 
+  // 🚨 SMART STATELESS VIP GOAL CALCULATOR
+  const isSpentBased = marketing?.loyalty?.conditionType === 'SPENT' || marketing?.loyalty?.minSpent > 0;
+  const safeGoal = isSpentBased ? (marketing?.loyalty?.minSpent || marketing?.loyalty?.targetSpent || 5000) : (marketing?.loyalty?.minVisits || marketing?.loyalty?.targetVisits || 5);
+  const currentValue = isSpentBased ? (customerStats?.spent || 0) : (customerStats?.visits || 0);
+
+  // Track how many rewards they already claimed locally
+  const usedRewards = parseInt(typeof window !== 'undefined' ? localStorage.getItem(`vip_used_${customer?.id}`) || '0' : '0');
+  const earnedRewards = Math.floor(currentValue / safeGoal);
+  const isGoalMet = earnedRewards > usedRewards;
+  
+  // Automatically calculate progress towards the *next* cycle after a reward is used
+  let progressValue = currentValue - (usedRewards * safeGoal);
+  if (isGoalMet) progressValue = safeGoal; // Pin to 100% if the reward is waiting to be claimed
+  const progressPercent = Math.min(100, Math.max(0, (progressValue / safeGoal) * 100));
+
   return (
     <div className="flex flex-col flex-1 overflow-hidden w-full relative animate-fade-in z-10 bg-slate-50">
       
-      {/* GLOBAL ANNOUNCEMENT BANNER */}
       {marketing?.settings?.bannerActive && (
         <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-2 px-4 flex items-center justify-center gap-2 overflow-hidden shrink-0 shadow-sm z-30 relative">
            <Megaphone size={14} className="shrink-0 text-white animate-pulse"/>
@@ -34,7 +48,6 @@ export default function MenuScreen({
         </div>
       )}
 
-      {/* HEADER */}
       <div className="bg-white/80 backdrop-blur-xl px-4 md:px-6 py-3 flex justify-between items-center z-20 border-b border-slate-200 shadow-sm shrink-0 w-full relative">
         <div className="flex flex-col">
           <h1 className="text-base md:text-xl font-black tracking-tight text-slate-900 leading-none truncate max-w-[200px] md:max-w-md">{hotelInfo?.name || "Menu"}</h1>
@@ -60,7 +73,6 @@ export default function MenuScreen({
         {activeTab === "MENU" ? (
           <div className="flex flex-col flex-1 overflow-hidden w-full relative">
             
-            {/* Filter & VIP Strip */}
             <div className="flex items-center justify-between px-3 md:px-5 py-2.5 bg-white/80 backdrop-blur-md border-b border-slate-200 shrink-0 shadow-sm z-20">
               <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200 shadow-inner">
                 <button onClick={() => setDietaryMode("ALL")} className={`px-4 py-1.5 rounded-md text-[9px] font-black transition-all ${dietaryMode === "ALL" ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}`}>ALL</button>
@@ -76,7 +88,6 @@ export default function MenuScreen({
 
             <div className="flex-1 overflow-y-auto custom-scrollbar pb-32 lg:pb-8 w-full bg-[#fafafa]">
               
-              {/* ENTIRE MENU FLASH DEAL BANNER */}
               {isEntireMenuFlashDeal && !searchQuery && (
                 <div className="relative mx-3 mt-3 mb-2 rounded-[1.25rem] overflow-hidden group border border-orange-300 shadow-sm">
                   <div className="absolute inset-0 bg-gradient-to-r from-orange-400 to-rose-500 bg-[length:200%_auto] animate-gradient opacity-10"></div>
@@ -99,7 +110,6 @@ export default function MenuScreen({
                 </div>
               )}
 
-              {/* FEATURED SPECIALS */}
               {!searchQuery && allSpecials.length > 0 && (
                 <div className="py-4 bg-white border-b border-slate-100 mb-3 shadow-sm">
                   <div className="flex justify-between items-center px-4 mb-3">
@@ -153,10 +163,8 @@ export default function MenuScreen({
                 </div>
               )}
 
-              {/* DUAL PANE REGULAR MENU */}
               <div className="flex bg-[#fafafa] min-h-[500px]">
                 
-                {/* CATEGORY SIDEBAR */}
                 {!searchQuery && (
                   <div className="w-[75px] lg:w-[240px] bg-white border-r border-slate-200 overflow-y-auto shrink-0 custom-scrollbar sticky top-0 shadow-[2px_0_10px_rgba(0,0,0,0.02)] z-10">
                     
@@ -183,7 +191,6 @@ export default function MenuScreen({
                   </div>
                 )}
 
-                {/* RIGHT ITEM GRID */}
                 <div className="flex-1 p-2 sm:p-4 w-full overflow-hidden">
                   
                   {activeCategoryId === 'COMBOS' && !searchQuery ? (
@@ -219,7 +226,7 @@ export default function MenuScreen({
                                 <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} isFlash={flashDealItems?.some((f:any)=>f.id===item.id)} flashDiscount={marketing?.settings?.flashDealDiscount}/>
                               ))}
                             </div>
-                            {/* 🚨 FIX: Explicitly typed prev as number to satisfy TypeScript */}
+                            
                             {!isExpanded && hiddenCount > 0 && (
                               <button onClick={() => setVisibleCount((prev: number) => prev + 12)} className="w-full md:max-w-xs mx-auto mt-6 py-3 bg-white border border-slate-200 text-slate-600 font-black text-[10px] uppercase tracking-widest rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm hover:shadow-md">
                                 <ChevronDown size={14}/> Show {hiddenCount} More
@@ -235,42 +242,101 @@ export default function MenuScreen({
             </div>
           </div>
         ) : (
-          <div className="flex-1 overflow-y-auto p-4 lg:p-8 bg-[#fafafa] custom-scrollbar pb-[100px] w-full">
+          <div className="flex-1 overflow-y-auto p-4 lg:p-8 bg-[#fafafa] custom-scrollbar pb-[100px] w-full animate-fade-in">
             <div className="max-w-2xl mx-auto w-full">
-              <h2 className="text-xl font-black text-slate-900 mb-6 flex items-center gap-2"><Receipt size={20}/> Past Orders</h2>
-              {pastOrders.map((order: any) => (
-                <div key={order.id} className="bg-white p-5 rounded-[1.5rem] shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-200 mb-4">
-                  <div className="flex justify-between items-center mb-4 border-b border-slate-50 pb-3">
-                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{new Date(order.createdAt).toLocaleDateString('en-IN', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span>
-                    <span className="text-[9px] font-black uppercase bg-slate-100 px-2.5 py-1 rounded-md text-slate-600">{order.status}</span>
-                  </div>
-                  <div className="space-y-2 mb-5">
-                    {order.items?.map((oi: any) => (
-                      <div key={oi.id} className="flex justify-between text-xs text-slate-800 font-bold">
-                        <span><span className="text-emerald-600 mr-2">{oi.quantity}x</span> {oi.menuItem?.name}</span>
-                        <span>₹{(oi.menuItem?.price || 0) * oi.quantity}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex justify-between items-center pt-3 border-t border-slate-100">
-                    <div className="flex flex-col">
-                      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total Paid</span>
-                      <span className="text-base font-black text-slate-900">₹{order.totalAmount}</span>
+              
+              {customer && (
+                <div className="bg-gradient-to-r from-slate-900 to-slate-800 p-5 rounded-[1.5rem] shadow-[0_15px_30px_rgba(0,0,0,0.15)] mb-8 flex justify-between items-center text-white border border-slate-700 relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl group-hover:bg-emerald-500/20 transition-all"></div>
+                  <div className="flex items-center gap-4 relative z-10">
+                    <div className="w-14 h-14 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center font-black text-2xl border-2 border-white/20 shadow-inner">
+                      {customer.name?.charAt(0).toUpperCase() || <User size={24}/>}
                     </div>
-                    {/* 🚨 FIX: Using setCart which was added to props */}
-                    <button onClick={() => {
-                      const newCart = {...cart};
-                      if (order.items) order.items.forEach((oi: any) => { if(oi.menuItem?.isAvailable) newCart[oi.menuItem.id] = { item: oi.menuItem, pricePaid: getDisplayPrice(oi.menuItem, false), quantity: (newCart[oi.menuItem.id]?.quantity || 0) + oi.quantity }; });
-                      setCart(newCart); setActiveTab("MENU");
-                    }} className="text-[9px] font-black bg-slate-900 text-white px-5 py-2.5 rounded-xl uppercase tracking-widest active:scale-95 transition-all shadow-md">Reorder</button>
+                    <div className="flex flex-col">
+                      <span className="text-[10px] text-emerald-400 font-black uppercase tracking-widest mb-0.5">Welcome Back</span>
+                      <span className="text-xl font-black tracking-tight leading-none text-white">{customer.name}</span>
+                      <span className="text-[11px] font-bold text-slate-400 mt-1">{customer.phone}</span>
+                    </div>
+                  </div>
+                  <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 flex flex-col items-center relative z-10">
+                      <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest">Total Spent</span>
+                      <span className="text-sm font-black">₹{customerStats.spent}</span>
                   </div>
                 </div>
-              ))}
+              )}
+
+              <h2 className="text-xl font-black text-slate-900 mb-6 flex items-center gap-2"><Receipt size={20}/> Past Orders</h2>
+              
+              {pastOrders.length === 0 ? (
+                <p className="text-sm text-slate-400 font-bold text-center py-10 border border-dashed border-slate-200 rounded-2xl bg-white">You have no past orders.</p>
+              ) : (
+                pastOrders.map((order: any) => (
+                  <div key={order.id} className="bg-white p-5 rounded-[1.5rem] shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-200 mb-4 hover:shadow-md transition-all">
+                    <div className="flex justify-between items-center mb-4 border-b border-slate-50 pb-3">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{new Date(order.createdAt).toLocaleDateString('en-IN', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span>
+                      <span className="text-[9px] font-black uppercase bg-slate-100 px-2.5 py-1 rounded-md text-slate-600">{order.status}</span>
+                    </div>
+                    <div className="space-y-2 mb-5">
+                      {order.items?.map((oi: any) => (
+                        <div key={oi.id} className="flex justify-between text-xs text-slate-800 font-bold">
+                          <span><span className="text-emerald-600 mr-2">{oi.quantity}x</span> {oi.menuItem?.name}</span>
+                          <span>₹{(oi.menuItem?.price || 0) * oi.quantity}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex justify-between items-center pt-3 border-t border-slate-100">
+                      <div className="flex flex-col">
+                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total Paid</span>
+                        <span className="text-base font-black text-slate-900">₹{order.totalAmount}</span>
+                      </div>
+                      
+                      <button onClick={() => {
+                        if (typeof setCart === 'function') {
+                          const newCart = {...cart};
+                          if (order.items) {
+                            order.items.forEach((oi: any) => { 
+                              if(oi.menuItem?.isAvailable) {
+                                newCart[oi.menuItem.id] = { 
+                                  item: oi.menuItem, 
+                                  pricePaid: getDisplayPrice(oi.menuItem, false), 
+                                  quantity: (newCart[oi.menuItem.id]?.quantity || 0) + oi.quantity 
+                                }; 
+                              }
+                            });
+                          }
+                          setCart(newCart); 
+                        } else {
+                           if (order.items) {
+                             order.items.forEach((oi: any) => {
+                               if(oi.menuItem?.isAvailable) {
+                                  for(let i=0; i<oi.quantity; i++) addToCart(oi.menuItem, false);
+                               }
+                             });
+                           }
+                        }
+                        setActiveTab("MENU");
+                        toast.success("Items added to cart!");
+                      }} className="text-[9px] font-black bg-slate-900 text-white px-5 py-2.5 rounded-xl uppercase tracking-widest active:scale-95 transition-all shadow-md">
+                        Reorder
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+
+              {hasMoreOrders && (
+                <button
+                  onClick={loadMoreOrders}
+                  disabled={isFetchingMore}
+                  className="w-full mt-2 py-4 bg-white border border-slate-200 text-slate-600 font-black text-[11px] uppercase tracking-widest rounded-[1.25rem] flex items-center justify-center gap-2 hover:bg-slate-50 active:scale-95 transition-all shadow-sm"
+                >
+                  {isFetchingMore ? "Loading..." : "Show More Orders ⬇"}
+                </button>
+              )}
             </div>
           </div>
         )}
 
-        {/* DESKTOP FIXED CART RIGHT SIDEBAR */}
         <div className="hidden lg:flex w-[400px] shrink-0 bg-white border-l border-slate-200 flex-col h-full relative z-20 shadow-[-10px_0_30px_rgba(0,0,0,0.02)]">
           <div className="p-6 border-b border-slate-100 bg-slate-50/50">
             <h2 className="text-2xl font-black text-slate-900 flex items-center gap-2"><ShoppingCart size={24}/> Your Table</h2>
@@ -320,7 +386,6 @@ export default function MenuScreen({
         </div>
       </div>
 
-      {/* MOBILE FLOATING CART */}
       {totalItems > 0 && activeTab === "MENU" && (
         <div className="lg:hidden fixed bottom-[70px] left-3 right-3 z-40 animate-slide-up">
           <div className="flex justify-between items-center bg-[#0f172a] text-white p-2 pl-4 rounded-[1.5rem] shadow-[0_10px_40px_rgba(0,0,0,0.3)] backdrop-blur-xl border border-white/10">
@@ -338,7 +403,6 @@ export default function MenuScreen({
         </div>
       )}
 
-      {/* MOBILE BOTTOM NAV */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t border-slate-200 pb-safe pt-1.5 z-50 w-full shadow-[0_-10px_30px_rgba(0,0,0,0.05)]">
         <div className="flex justify-around px-2 pb-1 max-w-md mx-auto">
           <button onClick={() => setActiveTab("MENU")} className={`flex flex-col items-center gap-1 p-2 w-1/2 rounded-2xl transition-all ${activeTab === "MENU" ? themePrimary : "text-slate-400 hover:bg-slate-50"}`}>
@@ -350,7 +414,85 @@ export default function MenuScreen({
         </div>
       </div>
 
-      {/* ALL CAMPAIGNS MODAL */}
+      {/* 🚨 VIP REWARDS MODAL WITH SMART GOAL LOOPING */}
+      {isVipModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-sm overflow-hidden flex flex-col animate-slide-up relative border border-slate-100">
+            <div className="p-6 border-b border-slate-100 flex justify-between items-start bg-slate-50 relative overflow-hidden">
+              <div className="absolute -top-10 -right-10 w-40 h-40 bg-amber-400/20 blur-3xl rounded-full"></div>
+              <div className="relative z-10">
+                <h2 className="font-black text-2xl text-slate-900 flex items-center gap-2"><Crown size={24} className="text-amber-500"/> VIP Club</h2>
+                <p className="text-[10px] font-black text-slate-400 mt-1 uppercase tracking-widest">Your Premium Rewards</p>
+              </div>
+              <button onClick={() => setIsVipModalOpen(false)} className="w-8 h-8 bg-white border border-slate-200 text-slate-400 rounded-full flex items-center justify-center font-black hover:bg-slate-100 hover:text-slate-800 shrink-0 shadow-sm relative z-10 active:scale-95 transition-all"><X size={16}/></button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div className="flex justify-between items-center bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                 <div className="flex flex-col">
+                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Total Visits</span>
+                    <span className="text-3xl font-black text-slate-900 leading-none">{customerStats?.visits || 0}</span>
+                 </div>
+                 <div className="w-px h-10 bg-slate-200"></div>
+                 <div className="flex flex-col text-right">
+                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">Total Spent</span>
+                    <span className="text-3xl font-black text-slate-900 leading-none">₹{customerStats?.spent || 0}</span>
+                 </div>
+              </div>
+
+              {marketing?.loyalty?.isActive ? (
+                 <div className={`border ${isGoalMet ? 'bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-300' : 'bg-gradient-to-br from-amber-50 to-orange-50 border-amber-200'} p-5 rounded-2xl relative overflow-hidden shadow-inner`}>
+                    <h3 className={`text-sm font-black mb-2 flex items-center gap-1.5 ${isGoalMet ? 'text-emerald-900' : 'text-amber-900'}`}>
+                      {isGoalMet ? <Sparkles size={16} className="text-emerald-500"/> : <Gift size={16} className="text-orange-500"/>} 
+                      {isGoalMet ? 'Reward Unlocked!' : 'Current Goal'}
+                    </h3>
+                    <p className={`text-xs font-bold mb-4 leading-snug ${isGoalMet ? 'text-emerald-700/80' : 'text-amber-700/80'}`}>
+                      {marketing.loyalty.rules || "Keep ordering to unlock exclusive discounts!"}
+                    </p>
+                    
+                    <div className={`w-full rounded-full h-2.5 mb-3 overflow-hidden border ${isGoalMet ? 'bg-emerald-200/50 border-emerald-200/50' : 'bg-amber-200/50 border-amber-200/50'}`}>
+                       <div className={`h-full rounded-full shadow-sm transition-all duration-1000 ${isGoalMet ? 'bg-gradient-to-r from-emerald-400 to-teal-500' : 'bg-gradient-to-r from-amber-400 to-orange-500 animate-pulse'}`} style={{ width: `${progressPercent}%` }}></div>
+                    </div>
+                    
+                    {!isGoalMet ? (
+                       <div className="flex justify-between items-center mt-1">
+                         <p className="text-[9px] font-black uppercase tracking-widest text-amber-800">
+                            Progress: {isSpentBased ? `₹${progressValue}` : progressValue} / {isSpentBased ? `₹${safeGoal}` : safeGoal}
+                         </p>
+                         <p className="text-[9px] font-black uppercase tracking-widest text-amber-800">Reward Pending</p>
+                       </div>
+                    ) : (
+                       <div className="mt-4">
+                         {appliedCoupon ? (
+                            <button disabled className="w-full bg-emerald-200 text-emerald-800 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest flex justify-center items-center gap-2 shadow-inner">
+                               <CheckCircle2 size={14}/> Reward Applied to Cart
+                            </button>
+                         ) : (
+                            <button onClick={() => {
+                              setAppliedCoupon({ 
+                                 type: marketing?.loyalty?.rewardDiscountType || (marketing?.loyalty?.rewardType === 'PERCENTAGE' ? 'PERCENTAGE' : 'FLAT'), 
+                                 value: marketing.loyalty.rewardValue || 0,
+                                 code: marketing.loyalty.couponCode || 'VIP_REWARD'
+                              });
+                              toast.success("VIP Reward Applied!");
+                              setIsVipModalOpen(false);
+                            }} className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white py-3 rounded-xl text-[11px] font-black uppercase tracking-widest flex justify-center items-center gap-2 shadow-lg shadow-emerald-500/30 active:scale-95 transition-all">
+                               <Sparkles size={16}/> Use Reward Now
+                            </button>
+                         )}
+                       </div>
+                    )}
+                 </div>
+              ) : (
+                 <div className="text-center py-6 bg-slate-50 rounded-2xl border border-slate-100">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">No active VIP program currently.</p>
+                 </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {isSpecialsModalOpen && (
         <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
           <div className="bg-[#fafafa] rounded-t-[2rem] sm:rounded-3xl shadow-2xl w-full max-w-3xl h-[85vh] sm:h-[80vh] overflow-hidden flex flex-col animate-slide-up relative">
@@ -380,8 +522,6 @@ export default function MenuScreen({
     </div>
   );
 }
-
-// --- SUB COMPONENTS ---
 
 function ComboBundleCard({ item, itemsCache, allSpecials, cart, addToCart, removeFromCart, currentPrice, originalPrice }: any) {
   const addonNames = item.promotionText ? item.promotionText.replace("Includes: ", "").split(" + ").map((s:string) => s.trim()).filter((s:string) => s && s.toLowerCase() !== item.name.toLowerCase()) : [];

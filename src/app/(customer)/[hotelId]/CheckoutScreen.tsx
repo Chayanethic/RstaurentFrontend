@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { ArrowLeft, CheckCircle2, Camera, Ticket, Receipt, CreditCard, Banknote, MapPin, ShieldCheck, ChevronRight, Zap } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Camera, Ticket, Receipt, CreditCard, Banknote, MapPin, ShieldCheck, ChevronRight, Zap, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
 
 const VegMark = () => <div className="w-3 h-3 border-[1.5px] border-emerald-500 flex items-center justify-center p-[1px] rounded-[3px] bg-white shadow-sm shrink-0"><div className="w-full h-full bg-emerald-500 rounded-[1px]"></div></div>;
@@ -8,8 +8,18 @@ const NonVegMark = () => <div className="w-3 h-3 border-[1.5px] border-rose-500 
 
 export default function CheckoutScreen({
   checkoutPhase, setCheckoutPhase, hotelInfo, tableNumber, marketing, couponInput, setCouponInput, appliedCoupon, setAppliedCoupon, handleApplyCoupon, 
-  cartArray, cartSubtotal, taxBreakdown, flashDiscountAmount, discountAmount, grandTotal, formatTime, paymentMethod, setPaymentMethod, processFinalOrder, isProcessingPayment, fileInputRef, handleSelfieCapture
+  cartArray, cartSubtotal, taxBreakdown, flashDiscountAmount, discountAmount, grandTotal, formatTime, paymentMethod, setPaymentMethod, processFinalOrder, isProcessingPayment, fileInputRef, handleSelfieCapture,
+  customerStats, customer
 }: any) {
+
+  // 🚨 VIP GOAL CALCULATIONS FOR SMART CHECKOUT INTERCEPT
+  const isSpentBased = marketing?.loyalty?.conditionType === 'SPENT' || marketing?.loyalty?.minSpent > 0;
+  const safeGoal = isSpentBased ? (marketing?.loyalty?.minSpent || marketing?.loyalty?.targetSpent || 5000) : (marketing?.loyalty?.minVisits || marketing?.loyalty?.targetVisits || 5);
+  const currentValue = isSpentBased ? (customerStats?.spent || 0) : (customerStats?.visits || 0);
+  
+  const usedRewards = parseInt(typeof window !== 'undefined' ? localStorage.getItem(`vip_used_${customer?.id}`) || '0' : '0');
+  const earnedRewards = Math.floor(currentValue / safeGoal);
+  const isGoalMet = earnedRewards > usedRewards;
 
   // 🚨 RAZORPAY SCRIPT LOADER
   const loadRazorpayScript = () => {
@@ -72,7 +82,6 @@ export default function CheckoutScreen({
     paymentObject.open();
   };
 
-  // 🚨 SUCCESS SCREEN (Restored your exact original colors with animations!)
   if (checkoutPhase === "SUCCESS") {
     return (
       <div className="h-[100dvh] w-full bg-slate-50 flex flex-col items-center justify-center p-6 text-center relative z-50 overflow-hidden">
@@ -198,21 +207,42 @@ export default function CheckoutScreen({
             </div>
           </div>
 
-          {marketing?.loyalty?.isActive && marketing?.loyalty?.rewardType === 'COUPON' && (
-            <div className="bg-white rounded-[1.5rem] shadow-sm border border-slate-200 p-4 animate-slide-up flex flex-col gap-3" style={{animationDelay: '0.05s'}}>
-               <h2 className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-1.5"><Ticket size={12} className="text-amber-500"/> Apply VIP Offer</h2>
-               <div className="flex gap-2">
-                 <input 
-                   type="text" placeholder="Enter Code..." value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                   className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-black text-slate-800 tracking-widest outline-none focus:border-amber-500 uppercase transition-all shadow-inner"
-                   disabled={appliedCoupon !== null}
-                 />
-                 {appliedCoupon ? (
-                    <button onClick={() => { setAppliedCoupon(null); setCouponInput(""); }} className="bg-rose-100 text-rose-600 px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest active:scale-95 transition-all shadow-sm">Remove</button>
-                 ) : (
-                    <button onClick={handleApplyCoupon} disabled={!couponInput} className="bg-slate-900 text-white px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest disabled:opacity-50 active:scale-95 transition-all shadow-md">Apply</button>
-                 )}
-               </div>
+          {/* 🚨 SMART VIP REWARD INTERCEPT */}
+          {marketing?.loyalty?.isActive && (
+            <div className={`rounded-[1.5rem] shadow-sm border p-4 animate-slide-up flex flex-col gap-3 ${isGoalMet && !appliedCoupon ? 'bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-200' : 'bg-white border-slate-200'}`} style={{animationDelay: '0.05s'}}>
+               <h2 className={`text-[10px] font-black uppercase tracking-widest ml-1 flex items-center gap-1.5 ${isGoalMet && !appliedCoupon ? 'text-emerald-800' : 'text-slate-400'}`}>
+                 {isGoalMet && !appliedCoupon ? <Sparkles size={14} className="text-emerald-500 animate-pulse"/> : <Ticket size={12} className="text-amber-500"/>} 
+                 {isGoalMet && !appliedCoupon ? 'VIP Reward Unlocked!' : 'Apply VIP Offer'}
+               </h2>
+               
+               {isGoalMet && !appliedCoupon ? (
+                  <div className="flex flex-col gap-3 mt-1">
+                     <p className="text-xs font-bold text-emerald-700/80 leading-snug">You've completed your loyalty goal! Apply your reward now.</p>
+                     <button onClick={() => {
+                       setAppliedCoupon({ 
+                          type: marketing?.loyalty?.rewardDiscountType || (marketing?.loyalty?.rewardType === 'PERCENTAGE' ? 'PERCENTAGE' : 'FLAT'), 
+                          value: marketing.loyalty.rewardValue || 0,
+                          code: marketing.loyalty.couponCode || 'VIP_REWARD'
+                       });
+                       toast.success("VIP Reward Applied!");
+                     }} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white py-3 rounded-xl text-[11px] font-black uppercase tracking-widest active:scale-95 transition-all shadow-md flex items-center justify-center gap-2">
+                       <CheckCircle2 size={16}/> Apply Reward
+                     </button>
+                  </div>
+               ) : (
+                 <div className="flex gap-2">
+                   <input 
+                     type="text" placeholder="Enter Code..." value={couponInput} onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                     className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs font-black text-slate-800 tracking-widest outline-none focus:border-amber-500 uppercase transition-all shadow-inner"
+                     disabled={appliedCoupon !== null}
+                   />
+                   {appliedCoupon ? (
+                      <button onClick={() => { setAppliedCoupon(null); setCouponInput(""); }} className="bg-rose-100 text-rose-600 px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest active:scale-95 transition-all shadow-sm">Remove</button>
+                   ) : (
+                      <button onClick={handleApplyCoupon} disabled={!couponInput} className="bg-slate-900 text-white px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest disabled:opacity-50 active:scale-95 transition-all shadow-md">Apply</button>
+                   )}
+                 </div>
+               )}
             </div>
           )}
 
