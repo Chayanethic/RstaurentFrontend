@@ -121,12 +121,12 @@ export default function LoginScreen({ hotelInfo, authStep, name, setName, phone,
             <div className="flex flex-col items-center gap-3">
               <p className="text-xs font-bold text-slate-500">Enter the 6-digit code</p>
               
-              {/* 🚨 PREMIUM 6-BOX OTP INPUT */}
               <div className="flex justify-center gap-2 sm:gap-3 w-full" onPaste={handlePaste}>
                 {otpArray.map((digit, index) => (
                   <input
                     key={index}
-                    ref={(el) => (inputRefs.current[index] = el)}
+                    // 🚨 FIX: Added curly braces so it returns void instead of the element!
+                    ref={(el) => { inputRefs.current[index] = el; }}
                     type="text"
                     inputMode="numeric"
                     maxLength={1}
