@@ -69,7 +69,8 @@ export default function LiveOrdersDashboard() {
   useEffect(() => {
     if (!hotelId) return;
 
-    const handleRealtimePing = (payload) => {
+    // 🚨 TS FIX: Added ': any' to payload to satisfy strict TypeScript builds
+    const handleRealtimePing = (payload: any) => {
       if (payload.table === 'Order' || payload.table === 'orders') {
         if (payload.eventType === 'INSERT' && audioEnabledRef.current) playBell();
         fetchLiveOrders(hotelId);
@@ -79,7 +80,7 @@ export default function LiveOrdersDashboard() {
     const orderChannel = supabase
       .channel(`kitchen-sync-${hotelId}`)
       .on('postgres_changes', { event: '*', schema: 'public' }, handleRealtimePing)
-      .subscribe((status) => {
+      .subscribe((status: any) => { // 🚨 TS FIX: Added ': any' to status
         if (status === 'SUBSCRIBED') console.log("✅ Kitchen Live Sync Connected!");
       });
 
@@ -121,7 +122,7 @@ export default function LiveOrdersDashboard() {
     </div>
   );
 
-  const visibleOrders = orders.filter(o => o.status !== "SERVED" && o.status !== "COMPLETED");
+  const visibleOrders = orders.filter((o: any) => o.status !== "SERVED" && o.status !== "COMPLETED");
 
   // Reusable Smooth SVG Spinner for Buttons
   const LoadingSpinner = () => (
@@ -173,7 +174,7 @@ export default function LiveOrdersDashboard() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {visibleOrders.map((order) => {
+            {visibleOrders.map((order: any) => { // 🚨 TS FIX: Added ': any' to order
               const isPreparing = order.status === "PREPARING";
               const isReady = order.status === "READY";
               
@@ -209,6 +210,7 @@ export default function LiveOrdersDashboard() {
                             <span className="text-lg font-bold text-slate-800 leading-snug">
                               {orderItem.menuItem.name}
                             </span>
+                            {/* 🚨 COMBO FIX: Displays the sub-items for the chef! */}
                             {orderItem.menuItem.promotionLabel === 'Combo Deal' && orderItem.menuItem.promotionText && (
                               <span className="text-[10px] font-black text-purple-600 leading-tight mt-1 uppercase tracking-widest bg-purple-50 px-2 py-0.5 rounded border border-purple-100 inline-block">
                                 {orderItem.menuItem.promotionText}
@@ -240,6 +242,7 @@ export default function LiveOrdersDashboard() {
                         <div className="flex-1 bg-emerald-50 text-emerald-700 py-3 rounded-lg text-[10px] font-bold text-center border border-emerald-200 flex items-center justify-center uppercase tracking-widest">
                           Waiting for Waiter
                         </div>
+                        {/* 🚨 SYNC FIX: Cook can force mark it as SENT/SERVED directly from kitchen */}
                         <button 
                           onClick={() => updateOrderStatus(order.id, "SERVED")}
                           className={`bg-slate-900 hover:bg-black text-white px-5 rounded-lg font-black shadow-sm transition-all text-[10px] uppercase tracking-widest flex justify-center items-center gap-1 ${isProcessing ? 'cursor-wait opacity-80' : 'active:scale-95'}`}
