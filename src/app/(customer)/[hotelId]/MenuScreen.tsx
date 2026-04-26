@@ -9,9 +9,10 @@ const NonVegMark = () => <div className="w-3 h-3 border-[1.5px] border-rose-500 
 export default function MenuScreen({
   hotelInfo, marketing, tableNumber, activeTab, setActiveTab, isSearchOpen, setIsSearchOpen, searchQuery, setSearchQuery, dietaryMode, setDietaryMode, 
   isVipModalOpen, setIsVipModalOpen, isFlashDealLive, formatTime, comboDeals, highlightedCampaigns, flashDealItems, categories, activeCategoryId, setActiveCategoryId, activeCategoryData, 
-  filteredActiveItems, visibleCount, setVisibleCount, expandedCategories, toggleCategoryExpand, cart, setCart, cartArray, totalItems, cartSubtotal, flashDiscountAmount,
+  activeCategoryItems, visibleCount, setVisibleCount, expandedCategories, toggleCategoryExpand, cart, setCart, cartArray, totalItems, cartSubtotal, flashDiscountAmount,
   addToCart, removeFromCart, setCheckoutPhase, customerStats, pastOrders, getDisplayPrice, getOriginalCrossedOutPrice, themePrimary, themeBg, itemsCache,
-  customer, hasMoreOrders, loadMoreOrders, isFetchingMore, appliedCoupon, setAppliedCoupon
+  customer, hasMoreOrders, loadMoreOrders, isFetchingMore, appliedCoupon, setAppliedCoupon,
+  globalSearchResults, isSearching
 }: any) {
 
   const [isSpecialsModalOpen, setIsSpecialsModalOpen] = useState(false);
@@ -23,15 +24,21 @@ export default function MenuScreen({
   const isEntireMenuFlashDeal = isFlashDealLive() && marketing?.settings?.flashDealType === 'ENTIRE_MENU';
   const subtotalToPay = Math.max(0, cartSubtotal - flashDiscountAmount);
 
-  // 🚨 SMART PURE-BACKEND VIP GOAL CALCULATOR
   const isSpentBased = marketing?.loyalty?.conditionType === 'SPENT' || marketing?.loyalty?.minSpent > 0;
   const safeGoal = isSpentBased ? (marketing?.loyalty?.minSpent || marketing?.loyalty?.targetSpent || 5000) : (marketing?.loyalty?.minVisits || marketing?.loyalty?.targetVisits || 5);
   
-  // 🚨 FIX: Uses STREAK stats for the progress bar (resets to 0) instead of the ALL-TIME stat!
   const currentValue = isSpentBased ? (customerStats?.streakSpent || 0) : (customerStats?.streakVisits || 0);
 
   const isGoalMet = currentValue >= safeGoal && currentValue > 0;
   const progressPercent = Math.min(100, Math.max(0, (currentValue / safeGoal) * 100));
+
+  const baseItemsToFilter = searchQuery ? globalSearchResults : activeCategoryItems;
+  const filteredActiveItems = baseItemsToFilter.filter((item: any) => {
+    if (!item || !item.isAvailable) return false;
+    if (dietaryMode === "VEG" && !item.isVeg) return false;
+    if (dietaryMode === "NON_VEG" && item.isVeg) return false;
+    return true;
+  });
 
   return (
     <div className="flex flex-col flex-1 overflow-hidden w-full relative animate-fade-in z-10 bg-slate-50">
@@ -58,8 +65,13 @@ export default function MenuScreen({
       </div>
 
       {isSearchOpen && (
-        <div className="px-4 py-3 bg-white/90 backdrop-blur-md border-b border-slate-200 shrink-0 z-10 animate-slide-down w-full flex justify-center shadow-md">
-          <input type="text" placeholder={`Search menu...`} autoFocus value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full max-w-[1600px] bg-slate-100 border border-slate-200 rounded-xl py-3 px-5 text-xs font-bold focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition-all shadow-inner" />
+        <div className="px-4 py-3 bg-white/90 backdrop-blur-md border-b border-slate-200 shrink-0 z-10 animate-slide-down w-full flex justify-center shadow-md relative">
+          <input type="text" placeholder={`Search entire menu...`} autoFocus value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full max-w-[1600px] bg-slate-100 border border-slate-200 rounded-xl py-3 px-5 text-xs font-bold focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition-all shadow-inner pr-10" />
+          
+          {/* Animated Spinner for searching state */}
+          {isSearching && (
+            <div className="absolute right-8 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+          )}
         </div>
       )}
 
@@ -197,14 +209,37 @@ export default function MenuScreen({
                        ))}
                     </div>
                   ) : searchQuery ? (
-                    <div className="space-y-4 w-full">
-                      <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 px-1">Search Results</h3>
-                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-                        {filteredActiveItems.length === 0 ? <p className="text-xs text-slate-400 font-bold col-span-full">No items found.</p> : 
-                          filteredActiveItems.map((item: any) => <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} isFlash={flashDealItems?.some((f:any)=>f.id===item.id)} flashDiscount={marketing?.settings?.flashDealDiscount}/>)
-                        }
+                    // 🚨 PREMIUM SEARCH UX: Explicit UI if they haven't typed 3 letters yet!
+                    searchQuery.trim().length < 3 ? (
+                      <div className="w-full flex flex-col items-center justify-center py-20 animate-fade-in px-4 text-center">
+                        <div className="relative mb-5">
+                           <div className="absolute inset-0 bg-amber-200 rounded-full blur-xl opacity-50 animate-pulse"></div>
+                           <div className="w-16 h-16 bg-gradient-to-br from-amber-50 to-orange-50 rounded-full flex items-center justify-center border border-amber-200 shadow-sm relative z-10">
+                              <Search size={28} className="text-amber-500" />
+                           </div>
+                        </div>
+                        <h3 className="text-xl font-black text-slate-900 tracking-tight mb-2">Keep typing...</h3>
+                        <p className="text-xs font-bold text-slate-500 max-w-[250px] leading-relaxed">Please enter at least <span className="text-amber-600 font-black">3 characters</span> to search the entire menu.</p>
                       </div>
-                    </div>
+                    ) : (
+                      <div className="space-y-4 w-full animate-fade-in">
+                        <div className="flex items-center justify-between px-1 mb-4">
+                           <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Global Search Results</h3>
+                           {isSearching && <span className="text-[9px] font-black text-amber-500 bg-amber-50 px-2 py-1 rounded-md animate-pulse shadow-sm">Searching...</span>}
+                        </div>
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+                          {/* 🚨 PREMIUM EMPTY STATE: If >3 chars typed but nothing found */}
+                          {filteredActiveItems.length === 0 && !isSearching ? (
+                            <div className="col-span-full py-12 flex flex-col items-center text-center bg-white rounded-[1.5rem] border border-dashed border-slate-200 shadow-sm mx-1">
+                               <p className="text-sm font-black text-slate-800">No items found for "{searchQuery}"</p>
+                               <p className="text-xs font-bold text-slate-400 mt-2">Try searching for something else.</p>
+                            </div>
+                          ) : (
+                            filteredActiveItems.map((item: any) => <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} isFlash={flashDealItems?.some((f:any)=>f.id===item.id)} flashDiscount={marketing?.settings?.flashDealDiscount}/>)
+                          )}
+                        </div>
+                      </div>
+                    )
                   ) : (
                     <div className="w-full animate-fade-in">
                       <h3 className="text-base md:text-xl font-black mb-4 px-1 tracking-tight text-slate-900">{activeCategoryData?.name}</h3>
@@ -254,7 +289,6 @@ export default function MenuScreen({
                     </div>
                   </div>
                   <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 flex flex-col items-center relative z-10">
-                      {/* 🚨 FIX: Safely uses customerStats.spent (All-Time Spend) */}
                       <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest">Total Spent</span>
                       <span className="text-sm font-black">₹{customerStats?.spent || 0}</span>
                   </div>
@@ -424,13 +458,11 @@ export default function MenuScreen({
             <div className="p-6 space-y-5">
               <div className="flex justify-between items-center bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                  <div className="flex flex-col">
-                    {/* 🚨 FIX: Safely uses customerStats.visits (All-Time) */}
                     <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">All-Time Visits</span>
                     <span className="text-3xl font-black text-slate-900 leading-none">{customerStats?.visits || 0}</span>
                  </div>
                  <div className="w-px h-10 bg-slate-200"></div>
                  <div className="flex flex-col text-right">
-                    {/* 🚨 FIX: Safely uses customerStats.spent (All-Time) */}
                     <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">All-Time Spent</span>
                     <span className="text-3xl font-black text-slate-900 leading-none">₹{customerStats?.spent || 0}</span>
                  </div>

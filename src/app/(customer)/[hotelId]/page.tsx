@@ -39,7 +39,6 @@ export default function CustomerApp() {
   const [hasMoreOrders, setHasMoreOrders] = useState<boolean>(false);
   const [isFetchingMore, setIsFetchingMore] = useState<boolean>(false);
   
-  // 🚨 FIX: Safely track ALL 4 variables sent by the backend!
   const [customerStats, setCustomerStats] = useState<{ visits: number; spent: number; streakVisits: number; streakSpent: number }>({ visits: 0, spent: 0, streakVisits: 0, streakSpent: 0 });
   
   const [cart, setCart] = useState<any>({});
@@ -56,8 +55,12 @@ export default function CustomerApp() {
   const [name, setName] = useState<string>("");
   const [otp, setOtp] = useState<string>("");
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
+  
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+
+  const [globalSearchResults, setGlobalSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState<boolean>(false);
 
   useEffect(() => {
     if (!hotelId) return;
@@ -113,6 +116,42 @@ export default function CustomerApp() {
 
   useEffect(() => { setVisibleCount(12); }, [activeCategoryId, searchQuery, dietaryMode]);
 
+  // 🚨 SMART DEBOUNCE ENGINE (UPGRADED FOR SLOW TYPERS)
+  useEffect(() => {
+    const query = searchQuery.trim();
+
+    // Rule 1: If empty, clear everything and do nothing
+    if (!query) {
+      setGlobalSearchResults([]);
+      setIsSearching(false);
+      return;
+    }
+
+    // 🚨 Rule 2: THE MINIMUM CHARACTER RULE
+    // If they typed 1 or 2 letters, DO NOT hit the server. Just wait.
+    if (query.length < 3) {
+      return; 
+    }
+
+    setIsSearching(true);
+    
+    // 🚨 Rule 3: THE "GRANDPA" TIMER
+    // Increased from 500ms to 800ms. Gives slow typers nearly a full second between keystrokes!
+    const delayDebounceFn = setTimeout(async () => {
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/menu/search?hotelId=${hotelId}&q=${encodeURIComponent(query)}`);
+        if (res.ok) {
+          const data = await res.json();
+          setGlobalSearchResults(data || []);
+        }
+      } catch (e) {} finally {
+        setIsSearching(false);
+      }
+    }, 800); 
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchQuery, hotelId]);
+
   const fetchMyOrders = async (pageNum = 1) => {
     if (!customer?.id || !hotelId) return;
     try {
@@ -129,7 +168,6 @@ export default function CustomerApp() {
           });
         }
         setHasMoreOrders(data.hasMore || false);
-        // 🚨 FIX: Mapping all 4 variables. visits/spent for Profile, streakVisits/streakSpent for VIP Goal!
         setCustomerStats({ 
           visits: data.totalVisits || 0, 
           spent: data.totalSpent || 0,
@@ -308,7 +346,6 @@ export default function CustomerApp() {
       quantity: cartItem.quantity 
     }));
     
-    // 🚨 SEND SECURE VIP TRIGGER TO BACKEND
     const isVipUsed = appliedCoupon && appliedCoupon.code === (marketing?.loyalty?.couponCode || 'VIP_REWARD');
 
     try {
@@ -352,14 +389,6 @@ export default function CustomerApp() {
   const activeCategoryData = activeCategoryId === "COMBOS" ? { name: "Special Combos" } : categories.find(c => c.id === activeCategoryId);
   const activeCategoryItems = activeCategoryId === "COMBOS" ? comboDeals : (itemsCache[activeCategoryId || ""] || []);
   
-  const filteredActiveItems = activeCategoryItems.filter((item: any) => {
-    if (!item || !item.isAvailable) return false;
-    if (dietaryMode === "VEG" && !item.isVeg) return false;
-    if (dietaryMode === "NON_VEG" && item.isVeg) return false;
-    if (searchQuery && !item?.name?.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-    return true;
-  });
-
   const toggleCategoryExpand = () => {
     if (!activeCategoryId) return;
     setExpandedCategories(prev => ({ ...prev, [activeCategoryId]: !prev[activeCategoryId] }));
@@ -398,12 +427,13 @@ export default function CustomerApp() {
           dietaryMode={dietaryMode} setDietaryMode={setDietaryMode} isVipModalOpen={isVipModalOpen} setIsVipModalOpen={setIsVipModalOpen} 
           isFlashDealLive={isFlashDealLive} formatTime={formatTime} comboDeals={comboDeals} highlightedCampaigns={highlightedCampaigns} flashDealItems={flashDealItems}
           categories={categories} activeCategoryId={activeCategoryId} setActiveCategoryId={setActiveCategoryId} activeCategoryData={activeCategoryData}
-          filteredActiveItems={filteredActiveItems} visibleCount={visibleCount} setVisibleCount={setVisibleCount} expandedCategories={expandedCategories} toggleCategoryExpand={toggleCategoryExpand}
+          activeCategoryItems={activeCategoryItems} visibleCount={visibleCount} setVisibleCount={setVisibleCount} expandedCategories={expandedCategories} toggleCategoryExpand={toggleCategoryExpand}
           cart={cart} setCart={setCart} cartArray={cartArray} totalItems={totalItems} cartSubtotal={cartSubtotal} flashDiscountAmount={flashDiscountAmount}
           addToCart={addToCart} removeFromCart={removeFromCart} setCheckoutPhase={setCheckoutPhase} customerStats={customerStats} pastOrders={pastOrders} 
           getDisplayPrice={getDisplayPrice} getOriginalCrossedOutPrice={getOriginalCrossedOutPrice} themePrimary={themePrimary} themeBg={themeBg} itemsCache={itemsCache}
           customer={customer} hasMoreOrders={hasMoreOrders} loadMoreOrders={loadMoreOrders} isFetchingMore={isFetchingMore}
           appliedCoupon={appliedCoupon} setAppliedCoupon={setAppliedCoupon}
+          globalSearchResults={globalSearchResults} isSearching={isSearching}
         />
       )}
 
