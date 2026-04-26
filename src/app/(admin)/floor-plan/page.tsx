@@ -5,30 +5,29 @@ import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 
-// 🚨 ADDED: Your Golang Backend URL
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
 
 export default function SmartFloorPlan() {
   const router = useRouter();
   const [hotelId, setHotelId] = useState<string | null>(null);
+  
   const [floorPlan, setFloorPlan] = useState<any[]>([]);
+  const [activeOrders, setActiveOrders] = useState<any[]>([]); 
   const [todaysRevenue, setTodaysRevenue] = useState<number>(0);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Seat Editor Modal State
+  // 🚨 PREMIUM UI STATE: Tracks exactly which order is currently talking to the server
+  const [processingOrders, setProcessingOrders] = useState<Record<string, boolean>>({});
+
   const [editingTable, setEditingTable] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Fullscreen State
   const [isFullscreen, setIsFullscreen] = useState(false);
 
-  // 1. Initial Setup
   useEffect(() => {
     const init = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return router.push("/login");
 
-      // 🚨 UPDATED: Pointing to Go setup-hotel
       const res = await fetch(`${BACKEND_URL}/api/setup-hotel`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: session.user.email }),
@@ -37,87 +36,101 @@ export default function SmartFloorPlan() {
       
       if (data.hotelId) {
         setHotelId(data.hotelId);
-        await fetchFloorPlan(data.hotelId);
+        await fetchFloorPlanAndOrders(data.hotelId);
       }
       setIsLoading(false);
     };
     init();
   }, [router]);
 
-  // 2. Fetch Aggregated Data
-  const fetchFloorPlan = async (id: string) => {
+  const fetchFloorPlanAndOrders = async (id: string) => {
     try {
-      // 🚨 UPDATED: Pointing to Go floor-plan
-      const res = await fetch(`${BACKEND_URL}/api/floor-plan?hotelId=${id}`);
-      if (res.ok) setFloorPlan(await res.json());
-    } catch (error) { console.error("Failed to fetch floor plan:", error); }
+      const [fpRes, ordRes] = await Promise.all([
+        fetch(`${BACKEND_URL}/api/floor-plan?hotelId=${id}&_t=${Date.now()}_${Math.random()}`, { cache: 'no-store' }),
+        fetch(`${BACKEND_URL}/api/orders?hotelId=${id}&_t=${Date.now()}_${Math.random()}`, { cache: 'no-store' })
+      ]);
+      if (fpRes.ok) setFloorPlan(await fpRes.json());
+      if (ordRes.ok) {
+        const data = await ordRes.json();
+        setActiveOrders(Array.isArray(data) ? data : []);
+      }
+    } catch (error) {}
   };
 
-  // 3. Fetch Revenue
   useEffect(() => {
     if (hotelId) {
-      // 🚨 UPDATED: Pointing to Go revenue
-      fetch(`${BACKEND_URL}/api/revenue?hotelId=${hotelId}`)
+      fetch(`${BACKEND_URL}/api/revenue?hotelId=${hotelId}&_t=${Date.now()}_${Math.random()}`, { cache: 'no-store' })
         .then(res => res.json())
-        .then(data => setTodaysRevenue(data.todaysRevenue || 0))
-        .catch(() => console.error("Failed to fetch revenue"));
+        .then(data => {
+           setTodaysRevenue(data.stats?.todayRevenue || 0);
+        })
+        .catch(() => {});
     }
-  }, [hotelId, floorPlan]);
+  }, [hotelId, activeOrders]);
 
-  // 4. WebSocket
-  // Note: This remains identical because it listens directly to your Supabase PostgreSQL database!
   useEffect(() => {
     if (!hotelId) return;
+
+    const handleRealtimePing = (payload) => {
+      if (payload.table === 'Order' || payload.table === 'orders') {
+        fetchFloorPlanAndOrders(hotelId);
+      }
+    };
+
     const channel = supabase
-      .channel('smart-floor-plan')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'Order', filter: `hotelId=eq.${hotelId}` }, () => fetchFloorPlan(hotelId))
-      .subscribe();
+      .channel(`smart-floor-plan-${hotelId}`)
+      .on('postgres_changes', { event: '*', schema: 'public' }, handleRealtimePing)
+      .subscribe((status) => {
+         if (status === 'SUBSCRIBED') console.log("✅ Floor Plan is Live & Listening!");
+      });
+      
     return () => { supabase.removeChannel(channel); };
   }, [hotelId]);
 
-  // --- FULLSCREEN LOGIC ---
   useEffect(() => {
-    // Listen for the escape key native exit to keep state in sync
-    const handleFullscreenChange = () => {
-      setIsFullscreen(!!document.fullscreenElement);
-    };
+    const handleFullscreenChange = () => setIsFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, []);
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch((err) => {
-        toast.error(`Error attempting to enable fullscreen: ${err.message}`);
-      });
+      document.documentElement.requestFullscreen().catch(() => {});
     } else {
-      if (document.exitFullscreen) {
-        document.exitFullscreen();
-      }
+      if (document.exitFullscreen) document.exitFullscreen();
     }
   };
 
-  // 5. Update Status
-  const updateOrderStatus = async (orderId: string, newStatus: string, tableId: string) => {
+  // 🚨 ADVANCED UI SYNC LOGIC
+  const updateOrderStatus = async (orderId: string, newStatus: string, tableUuid: string, tableNumber: number) => {
+    // 1. Instantly trigger the micro-animation on the card
+    setProcessingOrders(prev => ({ ...prev, [orderId]: true }));
+    
     try {
-      // 🚨 UPDATED: Pointing to Go order update
       await fetch(`${BACKEND_URL}/api/orders/${orderId}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus })
       });
       
       if (newStatus === "COMPLETED") {
-        // 🚨 UPDATED: Pointing to Go edit-seats
-        await fetch(`${BACKEND_URL}/api/floor-plan/edit-seats`, {
-          method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tableId, capacity: floorPlan.find(t=>t.id === tableId).capacity, occupiedSeats: 0 })
-        });
+        const remainingOrders = activeOrders.filter(o => String(o.tableNumber) === String(tableNumber) && o.id !== orderId);
+        if (remainingOrders.length === 0) {
+          await fetch(`${BACKEND_URL}/api/floor-plan/edit-seats`, {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tableId: tableUuid, capacity: floorPlan.find(t=>t.id === tableUuid).capacity, occupiedSeats: 0 })
+          });
+        }
       }
-      fetchFloorPlan(hotelId!);
-    } catch (error) { toast.error("Error updating table status."); }
+      // 2. Fetch fresh data to confirm success
+      await fetchFloorPlanAndOrders(hotelId!);
+    } catch (error) { 
+      toast.error("Network sync failed. Please try again."); 
+    } finally {
+      // 3. Remove the animation state
+      setProcessingOrders(prev => ({ ...prev, [orderId]: false }));
+    }
   };
 
-  // 6. Save Seats
   const handleSaveSeats = async (e: React.FormEvent) => {
     e.preventDefault();
     if (editingTable.occupiedSeats > editingTable.capacity) {
@@ -125,22 +138,18 @@ export default function SmartFloorPlan() {
     }
     setIsSubmitting(true);
     try {
-      // 🚨 UPDATED: Pointing to Go edit-seats
       await fetch(`${BACKEND_URL}/api/floor-plan/edit-seats`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ tableId: editingTable.id, capacity: editingTable.capacity, occupiedSeats: editingTable.occupiedSeats })
       });
-      await fetchFloorPlan(hotelId!);
+      await fetchFloorPlanAndOrders(hotelId!);
       setEditingTable(null);
       toast.success("Seating updated!");
     } catch (error) {
       toast.error("Failed to update seats");
-    } finally {
-      setIsSubmitting(false);
-    }
+    } finally { setIsSubmitting(false); }
   };
 
-  // --- CLEAN LOADING SPINNER ---
   if (isLoading) return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
       <div className="w-12 h-12 border-4 border-slate-200 border-t-emerald-500 rounded-full animate-spin mb-4"></div>
@@ -149,47 +158,39 @@ export default function SmartFloorPlan() {
   );
 
   const totalTables = floorPlan.length;
-  const occupiedTables = floorPlan.filter(t => t.status !== "AVAILABLE").length;
-  const currentRevenue = floorPlan.reduce((sum, t) => sum + (t.currentOrder?.totalAmount || 0), 0);
+  const occupiedTables = floorPlan.filter(t => activeOrders.some(o => String(o.tableNumber) === String(t.number)) || t.occupiedSeats > 0).length;
+  const currentRevenue = activeOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
   const totalChairs = floorPlan.reduce((sum, t) => sum + (t.capacity || 4), 0);
   const filledChairs = floorPlan.reduce((sum, t) => sum + (t.occupiedSeats || 0), 0);
   const emptyChairs = totalChairs - filledChairs;
 
+  // Reusable Smooth SVG Spinner for Buttons
+  const LoadingSpinner = () => (
+    <svg className="animate-spin h-3 w-3 text-current inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+    </svg>
+  );
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans pb-24 relative">
-      
-      {/* --- SLEEK TOP NAVIGATION BAR --- */}
       <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-slate-200 shadow-sm">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button onClick={() => router.push("/dashboard")} className="w-8 h-8 bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 rounded-lg flex items-center justify-center transition-colors font-black shadow-sm">
-              &larr;
-            </button>
+            <button onClick={() => router.push("/dashboard")} className="w-8 h-8 bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 rounded-lg flex items-center justify-center transition-colors font-black shadow-sm">&larr;</button>
             <h1 className="font-black text-lg tracking-tight text-slate-900">Active Dining</h1>
             <span className="hidden sm:flex items-center gap-1.5 bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border border-emerald-200 ml-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              Live Sync
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Live Sync
             </span>
           </div>
 
-          {/* FULLSCREEN TOGGLE BUTTON */}
-          <button 
-            onClick={toggleFullscreen} 
-            className="flex items-center gap-1.5 bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 hover:border-emerald-200 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors shadow-sm active:scale-95"
-          >
-            {isFullscreen ? (
-              <><span>↙️</span> Exit Kiosk</>
-            ) : (
-              <><span>⛶</span> Fullscreen</>
-            )}
+          <button onClick={toggleFullscreen} className="flex items-center gap-1.5 bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 hover:border-emerald-200 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors shadow-sm active:scale-95">
+            {isFullscreen ? <><span>↙️</span> Exit Kiosk</> : <><span>⛶</span> Fullscreen</>}
           </button>
         </div>
       </header>
 
-      {/* --- MAIN CONTENT --- */}
       <div className="max-w-[1600px] mx-auto px-4 sm:px-6 mt-6 relative z-10">
-        
-        {/* COMPACT STATS ROW */}
         <div className="flex flex-wrap gap-3 mb-6">
           <div className="bg-white px-5 py-3.5 rounded-xl border border-slate-200 shadow-sm flex-1 min-w-[140px]">
             <p className="text-[9px] text-slate-500 font-black uppercase tracking-widest mb-0.5">Chair Occupancy</p>
@@ -210,7 +211,6 @@ export default function SmartFloorPlan() {
           </div>
         </div>
 
-        {/* --- THE HIGH-DENSITY GRID --- */}
         {floorPlan.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-2xl border border-slate-200 shadow-sm">
             <span className="text-5xl mb-3 block opacity-50">🪑</span>
@@ -221,28 +221,26 @@ export default function SmartFloorPlan() {
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3 sm:gap-4">
             {floorPlan.map((table) => {
-              const isAvailable = table.status === "AVAILABLE";
-              const isPreparing = table.status === "PREPARING";
-              const isReady = table.status === "READY";
-              const isServed = table.status === "SERVED";
+              
+              const tableOrders = activeOrders.filter(o => String(o.tableNumber) === String(table.number));
+              const isAvailable = tableOrders.length === 0;
+              const isPreparing = tableOrders.some(o => o.status === "PREPARING");
+              const isReady = tableOrders.some(o => o.status === "READY");
 
-              const orderSummary = table.currentOrder?.items 
-                ? table.currentOrder.items.map((i:any) => `${i.quantity}x ${i.menuItem.name}`).join(", ") 
-                : "";
+              const totalTableBill = tableOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+
+              const bgClass = isAvailable ? "bg-white border-slate-200 shadow-sm hover:shadow-md" : 
+                              isPreparing ? "bg-amber-50 border-amber-300 shadow-md" : 
+                              isReady ? "bg-emerald-50 border-2 border-emerald-400 shadow-lg scale-[1.02]" : 
+                              "bg-blue-50 border-blue-300 shadow-md";
 
               return (
-                <div key={table.id} className={`relative flex flex-col justify-between rounded-2xl p-4 transition-all duration-300 hover:-translate-y-0.5 min-h-[160px] ${
-                  isAvailable ? "bg-white border border-slate-200 shadow-sm hover:shadow-md" : 
-                  isPreparing ? "bg-amber-50 border border-amber-200 shadow-md" : 
-                  isReady ? "bg-emerald-50 border-2 border-emerald-400 shadow-lg scale-[1.02]" : 
-                  "bg-blue-50 border border-blue-200 shadow-md"
-                }`}>
+                <div key={table.id} className={`relative flex flex-col rounded-2xl p-3 transition-all duration-300 hover:-translate-y-0.5 min-h-[180px] border ${bgClass}`}>
                   
-                  <div className="flex justify-between items-start mb-2">
+                  <div className="flex justify-between items-start mb-1">
                     <div className="flex items-center gap-2">
                       <h2 className="text-3xl font-black text-slate-900 leading-none tracking-tighter">{table.number}</h2>
                     </div>
-                    
                     <button 
                       onClick={() => setEditingTable(table)} 
                       className={`flex items-center gap-1 text-[10px] font-black px-2 py-1 rounded transition-colors shadow-sm border ${
@@ -255,48 +253,100 @@ export default function SmartFloorPlan() {
                     </button>
                   </div>
 
-                  <div className="flex-1 flex flex-col justify-center mb-3">
-                    {isAvailable ? (
-                      <div className="flex items-center justify-center h-full opacity-40">
-                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Available</p>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-1.5">
-                          {isPreparing && <span className="bg-amber-200 text-amber-800 px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider animate-pulse border border-amber-300">Cooking</span>}
-                          {isReady && <span className="bg-emerald-500 text-white px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider animate-bounce shadow-sm">Ready</span>}
-                          {isServed && <span className="bg-blue-200 text-blue-800 px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border border-blue-300">Eating</span>}
-                        </div>
-                        
-                        <p className="text-[11px] font-semibold text-slate-700 line-clamp-2 leading-tight bg-white/60 p-1.5 rounded border border-white/40">
-                          {orderSummary}
-                        </p>
-                        
-                        <div className="flex items-baseline gap-1 mt-0.5">
-                          <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Bill:</span>
-                          <span className="text-base font-black text-slate-900 leading-none">₹{table.currentOrder?.totalAmount}</span>
-                        </div>
-                      </div>
-                    )}
-                  </div>
+                  {isAvailable ? (
+                     <div className="flex-1 flex items-center justify-center opacity-40">
+                       <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Available</p>
+                     </div>
+                  ) : (
+                     <div className="flex-1 flex flex-col gap-2 overflow-y-auto custom-scrollbar my-2 max-h-[140px] pr-1">
+                        {tableOrders.map(order => {
+                          const isOrdPreparing = order.status === "PREPARING";
+                          const isOrdReady = order.status === "READY";
+                          const isOrdServed = order.status === "SERVED";
+                          const isOnlinePaid = order.paymentStatus === "COMPLETED" || order.paymentMethod === "UPI" || order.paymentMethod === "CARD";
+                          
+                          // 🚨 PREMUIM ANIMATION: Check if THIS specific order is syncing
+                          const isProcessing = processingOrders[order.id];
+
+                          return (
+                            <div 
+                              key={order.id} 
+                              // Smooth transform effect when processing
+                              className={`p-2.5 rounded-lg border flex flex-col gap-1.5 shadow-sm transition-all duration-300 ease-out origin-top ${
+                                isOnlinePaid ? 'bg-emerald-50/80 border-emerald-200' : 'bg-white/80 border-white'
+                              } ${isProcessing ? 'opacity-50 scale-[0.97] shadow-none pointer-events-none grayscale-[30%]' : ''}`}
+                            >
+                              <div className="flex justify-between items-center mb-0.5">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[9px] font-black uppercase text-slate-500 tracking-widest">Order #{order.id.slice(-4)}</span>
+                                  {isOnlinePaid ? (
+                                    <span className="text-[8px] bg-emerald-500 text-white px-2 py-0.5 rounded font-black uppercase tracking-widest shadow-sm flex items-center gap-0.5">
+                                      ✓ Paid Online
+                                    </span>
+                                  ) : (
+                                    <span className="text-[8px] bg-amber-500 text-white px-2 py-0.5 rounded font-black uppercase tracking-widest shadow-sm">
+                                      Cash on Delivery
+                                    </span>
+                                  )}
+                                </div>
+                                <span className={`text-[8px] px-1.5 py-0.5 rounded font-black uppercase tracking-widest ${
+                                  isOrdPreparing ? 'bg-amber-100 text-amber-700' : 
+                                  isOrdReady ? 'bg-emerald-100 text-emerald-700 animate-pulse' : 
+                                  'bg-blue-100 text-blue-700'
+                                }`}>
+                                  {order.status}
+                                </span>
+                              </div>
+                              
+                              <div className="text-[10px] font-semibold text-slate-700 leading-tight flex flex-col gap-1">
+                                 {order.items?.map((i: any) => (
+                                    <div key={i.id} className="leading-snug">
+                                      <span className="font-black text-slate-900">{i.quantity}x</span> {i.menuItem.name}
+                                      {i.menuItem.promotionLabel === 'Combo Deal' && i.menuItem.promotionText && (
+                                        <div className="text-[8px] text-purple-600 font-bold ml-3 leading-none mt-0.5 border-l border-purple-200 pl-1 uppercase tracking-wider">{i.menuItem.promotionText}</div>
+                                      )}
+                                    </div>
+                                 ))}
+                              </div>
+
+                              <div className="flex gap-1.5 mt-1.5">
+                                 {isOrdPreparing && (
+                                   <button 
+                                     onClick={() => updateOrderStatus(order.id, "SERVED", table.id, table.number)} 
+                                     className={`flex-1 bg-amber-100 hover:bg-amber-200 text-amber-800 text-[9px] py-1.5 rounded font-black uppercase tracking-widest transition-all border border-amber-200 shadow-sm flex justify-center items-center gap-1 ${isProcessing ? 'cursor-wait opacity-80' : 'active:scale-95'}`}
+                                   >
+                                     {isProcessing ? <><LoadingSpinner/> Syncing...</> : "Force Serve ⏩"}
+                                   </button>
+                                 )}
+                                 
+                                 {isOrdReady && (
+                                   <button 
+                                     onClick={() => updateOrderStatus(order.id, "SERVED", table.id, table.number)} 
+                                     className={`flex-1 bg-emerald-500 hover:bg-emerald-600 text-white text-[9px] py-1.5 rounded font-black uppercase tracking-widest transition-all shadow-sm flex justify-center items-center gap-1 ${isProcessing ? 'cursor-wait opacity-80' : 'active:scale-95'}`}
+                                   >
+                                     {isProcessing ? <><LoadingSpinner/> Syncing...</> : "Deliver ✓"}
+                                   </button>
+                                 )}
+                                 
+                                 {isOrdServed && (
+                                   <button 
+                                     onClick={() => updateOrderStatus(order.id, "COMPLETED", table.id, table.number)} 
+                                     className={`flex-1 text-white text-[9px] py-1.5 rounded font-black uppercase tracking-widest transition-all shadow-sm flex justify-center items-center gap-1 ${isOnlinePaid ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-black'} ${isProcessing ? 'cursor-wait opacity-80' : 'active:scale-95'}`}
+                                   >
+                                     {isProcessing ? <><LoadingSpinner/> Syncing...</> : (isOnlinePaid ? "Paid Online - Clear ✓" : `Collect Cash: ₹${order.totalAmount}`)}
+                                   </button>
+                                 )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                     </div>
+                  )}
 
                   {!isAvailable && (
-                    <div className="mt-auto">
-                      {isPreparing && (
-                        <button onClick={() => updateOrderStatus(table.currentOrder.id, "SERVED", table.id)} className="w-full bg-white text-amber-700 border border-amber-200 hover:bg-amber-50 py-2 rounded-lg font-bold shadow-sm transition-colors text-[10px] uppercase tracking-wider">
-                          Force Serve ⏩
-                        </button>
-                      )}
-                      {isReady && (
-                        <button onClick={() => updateOrderStatus(table.currentOrder.id, "SERVED", table.id)} className="w-full bg-emerald-500 hover:bg-emerald-600 text-white py-2 rounded-lg font-black shadow-sm transition-transform active:scale-95 text-[10px] uppercase tracking-wider">
-                          Deliver ✓
-                        </button>
-                      )}
-                      {isServed && (
-                        <button onClick={() => updateOrderStatus(table.currentOrder.id, "COMPLETED", table.id)} className="w-full bg-slate-900 hover:bg-black text-white py-2 rounded-lg font-black shadow-sm transition-transform active:scale-95 text-[10px] uppercase tracking-wider flex justify-center items-center gap-1">
-                          Pay & Clear 💳
-                        </button>
-                      )}
+                    <div className="mt-auto pt-2 border-t border-slate-200/50 flex justify-between items-end">
+                      <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Total Table Bill</span>
+                      <span className="text-lg font-black text-slate-900 leading-none">₹{totalTableBill}</span>
                     </div>
                   )}
                 </div>
@@ -306,7 +356,6 @@ export default function SmartFloorPlan() {
         )}
       </div>
       
-      {/* --- REIMAGINED SEAT EDITOR MODAL --- */}
       {editingTable && (
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-sm overflow-hidden animate-slide-up border border-slate-100">

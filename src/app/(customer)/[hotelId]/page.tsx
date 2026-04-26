@@ -275,20 +275,41 @@ export default function CustomerApp() {
 
   const grandTotal: number = Math.max(0, taxableAmount + totalTaxAmount - discountAmount);
 
-  const processFinalOrder = async () => {
+ const processFinalOrder = async () => {
     setIsProcessingPayment(true);
-    // Remove the "_combo" tag from the ID before sending to backend database
     const orderItems = Object.entries(safeCart).map(([cartKey, cartItem]: [string, any]) => ({ 
       menuItemId: cartItem.item.id, 
       quantity: cartItem.quantity 
     }));
-    await fetch(`${BACKEND_URL}/api/orders`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ hotelId, tableNumber, items: orderItems, totalAmount: grandTotal, customerId: customer.id, paymentMethod })
-    });
+    
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/orders`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          hotelId, 
+          tableNumber, 
+          items: orderItems, 
+          totalAmount: grandTotal, 
+          customerId: customer.id, 
+          paymentMethod,
+          paymentStatus: paymentMethod === "CASH" ? "PENDING" : "COMPLETED" // 🚨 Revenue tracker!
+        })
+      });
 
-    await fetchMyOrders();
-    setCart({}); setAppliedCoupon(null); setCouponInput(""); setIsProcessingPayment(false); setCheckoutPhase("SUCCESS");
+      if (!res.ok) {
+         // 🚨 BUG FIXED: Stop execution and show the REAL database error!
+         const err = await res.json();
+         toast.error("Order Failed: " + (err.details || err.error || "Please try again."));
+         setIsProcessingPayment(false);
+         return; 
+      }
+
+      await fetchMyOrders();
+      setCart({}); setAppliedCoupon(null); setCouponInput(""); setIsProcessingPayment(false); setCheckoutPhase("SUCCESS");
+    } catch (error) {
+      toast.error("Network Error! Could not reach the server.");
+      setIsProcessingPayment(false);
+    }
   };
 
   const comboDeals = campaigns.filter(i => i.promotionLabel === 'Combo Deal' && i.isAvailable);
