@@ -30,6 +30,9 @@ export default function EnterpriseMenuManager() {
   const [deleteModal, setDeleteModal] = useState<{ isOpen: boolean; type: "category" | "item" | null; id: string; name: string; }>({ isOpen: false, type: null, id: "", name: "" });
 
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+  // 🚨 NEW: Editing Category State
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+
   const [formData, setFormData] = useState({ name: "", price: "", description: "", categoryId: "", imageUrl: "", isVeg: true, isAvailable: true });
   const [categoryName, setCategoryName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -111,6 +114,18 @@ export default function EnterpriseMenuManager() {
     setItemModalOpen(true);
   };
 
+  // 🚨 NEW: Open Category Modal for both Create AND Edit
+  const openCategoryModal = (category: Category | null = null) => {
+    if (category) {
+      setEditingCategory(category);
+      setCategoryName(category.name);
+    } else {
+      setEditingCategory(null);
+      setCategoryName("");
+    }
+    setCategoryModalOpen(true);
+  };
+
   const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!realHotelId) return;
@@ -147,26 +162,38 @@ export default function EnterpriseMenuManager() {
     }
   };
 
+  // 🚨 UPDATED: Handle Both Create & Edit Category
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!realHotelId) return;
     setIsSubmitting(true);
 
     try {
-      const res = await fetch(`${BACKEND_URL}/api/categories`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: categoryName, hotelId: realHotelId }),
-      });
-      if (!res.ok) throw new Error();
-      const newCategory = await res.json();
-      
-      setCategories(prev => [...prev, newCategory]);
+      if (editingCategory) {
+        const res = await fetch(`${BACKEND_URL}/api/categories/${editingCategory.id}`, {
+          method: "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: categoryName }),
+        });
+        if (!res.ok) throw new Error();
+        
+        setCategories(prev => prev.map(c => c.id === editingCategory.id ? { ...c, name: categoryName } : c));
+        toast.success("Category updated!");
+      } else {
+        const res = await fetch(`${BACKEND_URL}/api/categories`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: categoryName, hotelId: realHotelId }),
+        });
+        if (!res.ok) throw new Error();
+        const newCategory = await res.json();
+        
+        setCategories(prev => [...prev, newCategory]);
+        handleCategoryClick(newCategory.id);
+        toast.success("Category created!");
+      }
       setCategoryName("");
       setCategoryModalOpen(false);
-      toast.success("Category created!");
-      handleCategoryClick(newCategory.id);
     } catch (error) {
-      toast.error("Failed to create category."); 
+      toast.error(editingCategory ? "Failed to update category." : "Failed to create category."); 
     } finally {
       setIsSubmitting(false);
     }
@@ -268,7 +295,6 @@ export default function EnterpriseMenuManager() {
     return matchesSearch && matchesVeg;
   });
 
-  // Calculate unique categories for the asset library tabs
   const assetCategories = ["ALL", ...Array.from(new Set(globalAssets.map(a => a.category)))];
   const filteredAssets = globalAssets.filter(a => 
     (assetCategoryFilter === "ALL" || a.category === assetCategoryFilter) && 
@@ -287,7 +313,7 @@ export default function EnterpriseMenuManager() {
           <h1 className="font-black text-lg sm:text-xl text-emerald-950 tracking-tight truncate max-w-[120px] sm:max-w-none">Menu</h1>
         </div>
         <div className="flex gap-2 sm:gap-3">
-          <button onClick={() => setCategoryModalOpen(true)} className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-white border border-emerald-200 text-emerald-800 rounded-lg sm:rounded-xl hover:bg-emerald-50 font-bold text-[10px] sm:text-xs shadow-sm transition-all whitespace-nowrap">
+          <button onClick={() => openCategoryModal(null)} className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 bg-white border border-emerald-200 text-emerald-800 rounded-lg sm:rounded-xl hover:bg-emerald-50 font-bold text-[10px] sm:text-xs shadow-sm transition-all whitespace-nowrap">
             <Plus size={14} className="shrink-0" />
             <span className="hidden sm:inline">New Category</span>
             <span className="sm:hidden">Category</span>
@@ -303,7 +329,7 @@ export default function EnterpriseMenuManager() {
       {/* SPLIT PANE WORKSPACE */}
       <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
         
-        {/* 🚨 LEFT PANE: SHRUNK DESKTOP SIDEBAR (w-48 lg:w-56) & MOBILE SLIDER */}
+        {/* 🚨 LEFT PANE: SHRUNK DESKTOP SIDEBAR & MOBILE SLIDER */}
         <aside className="w-full md:w-48 lg:w-56 bg-[#f9fdfa] border-b md:border-b-0 md:border-r border-emerald-100 flex flex-col h-auto md:h-full flex-shrink-0 relative z-10">
           <div className="hidden md:block p-4 border-b border-emerald-100/50 bg-[#f2f9f5]/50">
             <h3 className="text-[10px] font-black text-emerald-700/60 uppercase tracking-widest truncate">Categories ({categories.length})</h3>
@@ -324,7 +350,14 @@ export default function EnterpriseMenuManager() {
                   <span className={`font-extrabold text-[11px] sm:text-[13px] md:text-[15px] tracking-wide whitespace-nowrap md:whitespace-normal pr-2 ${activeCategoryId === category.id ? 'text-emerald-950' : 'text-emerald-800/70 group-hover:text-emerald-900'}`}>
                     {category.name}
                   </span>
-                  <div className="hidden md:flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  {/* 🚨 ADDED EDIT PENCIL TO CATEGORY LIST */}
+                  <div className="flex items-center gap-1 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); openCategoryModal(category); }}
+                      className="p-1.5 text-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md"
+                    >
+                      <Pencil size={14} />
+                    </button>
                     <button 
                       onClick={(e) => { e.stopPropagation(); setDeleteModal({ isOpen: true, type: "category", id: category.id, name: category.name }); }}
                       className="p-1.5 text-emerald-400 hover:text-rose-600 hover:bg-rose-50 rounded-md"
@@ -383,12 +416,10 @@ export default function EnterpriseMenuManager() {
                 </button>
               </div>
             ) : (
-              // 🚨 COMPACT 2-COLUMN GRID FOR MOBILE
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-4">
                 {filteredItems.map(item => (
                   <div key={item.id} className={`bg-white rounded-xl border ${item.isAvailable ? 'border-emerald-100 hover:border-emerald-300 hover:shadow-md' : 'border-emerald-100/50 bg-[#f2f9f5]/80'} overflow-hidden flex flex-col transition-all group shadow-sm`}>
                     
-                    {/* 🚨 COMPACT SQUARE IMAGE FOR MOBILE (h-20) */}
                     <div className="h-20 sm:h-32 w-full bg-emerald-50 relative overflow-hidden flex-shrink-0 border-b border-emerald-50">
                       {item.imageUrl ? (
                         <img src={item.imageUrl} alt={item.name} className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${!item.isAvailable && 'grayscale opacity-60'}`} />
@@ -424,12 +455,13 @@ export default function EnterpriseMenuManager() {
         </main>
       </div>
 
-      {/* --- ADD CATEGORY MODAL --- */}
+      {/* --- ADD/EDIT CATEGORY MODAL --- */}
       {isCategoryModalOpen && (
         <div className="fixed inset-0 bg-emerald-950/40 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-emerald-100 animate-slide-up">
             <div className="p-4 sm:p-5 border-b border-emerald-50 flex justify-between items-center bg-[#f9fdfa]">
-              <h2 className="font-black text-lg sm:text-xl text-emerald-950">New Category</h2>
+              {/* 🚨 DYNAMIC TITLE BASED ON ADD OR EDIT */}
+              <h2 className="font-black text-lg sm:text-xl text-emerald-950">{editingCategory ? "Edit Category" : "New Category"}</h2>
               <button onClick={() => setCategoryModalOpen(false)} className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center bg-white border border-emerald-100 rounded-full text-emerald-400 hover:text-emerald-800 font-black">&times;</button>
             </div>
             <form onSubmit={handleSaveCategory} className="p-4 sm:p-5 space-y-4">
@@ -438,7 +470,7 @@ export default function EnterpriseMenuManager() {
                 <input required type="text" placeholder="e.g., Main Course" value={categoryName} onChange={e => setCategoryName(e.target.value)} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-950 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-bold text-xs sm:text-sm shadow-inner" />
               </div>
               <button type="submit" disabled={isSubmitting} className="w-full py-2.5 sm:py-3 bg-emerald-950 text-white rounded-lg font-black hover:bg-black mt-2 transition-transform active:scale-95 shadow-md disabled:opacity-50 uppercase tracking-widest text-[10px] sm:text-xs">
-                {isSubmitting ? "Creating..." : "Create Category ✓"}
+                {isSubmitting ? "Saving..." : (editingCategory ? "Update Category ✓" : "Create Category ✓")}
               </button>
             </form>
           </div>
@@ -559,7 +591,6 @@ export default function EnterpriseMenuManager() {
                 </div>
               ) : (
                 <>
-                  {/* 🚨 PERFECT ASPECT-SQUARE GRID: 3 columns on phone, up to 6 on big screens */}
                   <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3">
                     {filteredAssets.map(asset => (
                       <div 
@@ -567,7 +598,6 @@ export default function EnterpriseMenuManager() {
                         onClick={() => selectAsset(asset.imageUrl)}
                         className="group bg-white border border-emerald-100 rounded-lg overflow-hidden cursor-pointer hover:border-emerald-400 flex flex-col shadow-sm"
                       >
-                        {/* aspect-square guarantees a perfectly tiny box */}
                         <div className="aspect-square w-full bg-emerald-50 relative overflow-hidden">
                           <div className="absolute inset-0 bg-emerald-900/60 opacity-0 group-hover:opacity-100 transition-opacity z-10 flex items-center justify-center backdrop-blur-[1px]">
                             <span className="bg-emerald-500 text-white text-[8px] sm:text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded">Select</span>
