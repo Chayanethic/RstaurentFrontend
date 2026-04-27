@@ -15,18 +15,27 @@ export default function MenuScreen({
   globalSearchResults, isSearching
 }: any) {
 
-  const [isSpecialsModalOpen, setIsSpecialsModalOpen] = useState(false);
+  // 🚨 UNIFIED SMOOTH MODAL ENGINE
+  const [viewAllModal, setViewAllModal] = useState<{isOpen: boolean, title: string, items: any[], icon?: any}>({ isOpen: false, title: "", items: [] });
+  const [modalVisibleCount, setModalVisibleCount] = useState(12);
 
+  // 🚨 OPTIMIZED SPECIALS FILTERING (Now respects Veg/Non-Veg)
   const allSpecials = [...(flashDealItems || []), ...(highlightedCampaigns || [])].filter((v, i, a) => a.findIndex(t => (t.id === v.id)) === i);
-  const topSpecials = allSpecials.slice(0, 6); 
-  const hasMoreSpecials = allSpecials.length > 6;
+  const filteredSpecials = allSpecials.filter((item: any) => {
+    if (!item || !item.isAvailable) return false;
+    if (dietaryMode === "VEG" && !item.isVeg) return false;
+    if (dietaryMode === "NON_VEG" && item.isVeg) return false;
+    return true;
+  });
+  
+  const topSpecials = filteredSpecials.slice(0, 3); 
+  const hasMoreSpecials = filteredSpecials.length > 3;
 
   const isEntireMenuFlashDeal = isFlashDealLive() && marketing?.settings?.flashDealType === 'ENTIRE_MENU';
   const subtotalToPay = Math.max(0, cartSubtotal - flashDiscountAmount);
 
   const isSpentBased = marketing?.loyalty?.conditionType === 'SPENT' || marketing?.loyalty?.minSpent > 0;
   const safeGoal = isSpentBased ? (marketing?.loyalty?.minSpent || marketing?.loyalty?.targetSpent || 5000) : (marketing?.loyalty?.minVisits || marketing?.loyalty?.targetVisits || 5);
-  
   const currentValue = isSpentBased ? (customerStats?.streakSpent || 0) : (customerStats?.streakVisits || 0);
 
   const isGoalMet = currentValue >= safeGoal && currentValue > 0;
@@ -41,198 +50,184 @@ export default function MenuScreen({
   });
 
   return (
-    <div className="flex flex-col flex-1 overflow-hidden w-full relative animate-fade-in z-10 bg-slate-50">
+    <div className="flex flex-col flex-1 overflow-hidden w-full relative animate-fade-in z-10 bg-transparent">
       
+      {/* 🚨 HIGH-PERFORMANCE STATIC GRADIENT (Zero Scroll Lag) */}
+      <div className="fixed inset-0 bg-[#f4f4f5] pointer-events-none -z-10">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(167,243,208,0.5),_transparent_40%)]"></div>
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(167,243,208,0.25),_transparent_30%)]"></div>
+      </div>
+
       {marketing?.settings?.bannerActive && (
-        <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-2 px-4 flex items-center justify-center gap-2 overflow-hidden shrink-0 shadow-sm z-30 relative">
-           <Megaphone size={14} className="shrink-0 text-white animate-pulse"/>
-           <div className="text-[10px] font-black uppercase tracking-widest whitespace-nowrap animate-marquee shadow-sm">{marketing.settings.bannerText}</div>
+        <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white py-1.5 px-4 flex items-center justify-center gap-2 overflow-hidden shrink-0 shadow-md z-30 relative">
+           <Megaphone size={12} className="shrink-0 text-emerald-100 animate-pulse"/>
+           <div className="text-[9px] font-black uppercase tracking-widest whitespace-nowrap animate-marquee shadow-sm">{marketing.settings.bannerText}</div>
         </div>
       )}
 
-      <div className="bg-white/80 backdrop-blur-xl px-4 md:px-6 py-3 flex justify-between items-center z-20 border-b border-slate-200 shadow-sm shrink-0 w-full relative">
+      {/* 🚨 COMPACT HEADER */}
+      <div className="bg-white/95 px-4 md:px-6 py-2.5 flex justify-between items-center z-20 shadow-sm shrink-0 w-full relative">
         <div className="flex flex-col">
-          <h1 className="text-base md:text-xl font-black tracking-tight text-slate-900 leading-none truncate max-w-[200px] md:max-w-md">{hotelInfo?.name || "Menu"}</h1>
-          <div className="flex items-center gap-1.5 mt-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.8)]"></span>
-            <p className="text-[9px] md:text-[10px] font-black uppercase tracking-widest text-slate-500">Table {tableNumber || "Scan QR"}</p>
+          <div className="flex items-center gap-2">
+             <h1 className="text-base md:text-lg font-black tracking-tight text-slate-900 leading-none truncate max-w-[200px] md:max-w-md">{hotelInfo?.name || "Menu"}</h1>
+             <div className="bg-emerald-100 text-emerald-700 px-1.5 py-[2px] rounded text-[7px] font-black uppercase tracking-widest flex items-center gap-1 shadow-inner">
+                <span className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse"></span> LIVE
+             </div>
           </div>
+          <p className="text-[10px] font-bold text-slate-500 mt-1 uppercase tracking-widest">Table {tableNumber || "Scan QR"} • Dining In</p>
         </div>
-        <div className="flex gap-2 md:gap-4 items-center">
-          <button onClick={() => setIsSearchOpen(!isSearchOpen)} className="w-9 h-9 md:w-11 md:h-11 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-700 hover:bg-slate-50 active:scale-95 transition-all"><Search size={16} /></button>
-          <button onClick={() => setActiveTab(activeTab === "PAST_ORDERS" ? "MENU" : "PAST_ORDERS")} className="w-9 h-9 rounded-full bg-white border border-slate-200 shadow-sm flex items-center justify-center text-slate-700 active:scale-95 transition-all lg:hidden"><User size={16} /></button>
+        <div className="flex gap-2.5 items-center">
+          <button onClick={() => setIsSearchOpen(!isSearchOpen)} className="w-8 h-8 rounded-full bg-white border border-slate-100 shadow-sm flex items-center justify-center text-emerald-600 hover:bg-emerald-50 active:scale-95 transition-all"><Search size={16} /></button>
+          <button onClick={() => setActiveTab(activeTab === "PAST_ORDERS" ? "MENU" : "PAST_ORDERS")} className="w-8 h-8 rounded-full bg-white border border-slate-100 shadow-sm flex items-center justify-center text-emerald-600 active:scale-95 transition-all lg:hidden"><User size={16} /></button>
         </div>
       </div>
 
       {isSearchOpen && (
-        <div className="px-4 py-3 bg-white/90 backdrop-blur-md border-b border-slate-200 shrink-0 z-10 animate-slide-down w-full flex justify-center shadow-md relative">
-          <input type="text" placeholder={`Search entire menu...`} autoFocus value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full max-w-[1600px] bg-slate-100 border border-slate-200 rounded-xl py-3 px-5 text-xs font-bold focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 transition-all shadow-inner pr-10" />
-          
-          {/* Animated Spinner for searching state */}
-          {isSearching && (
-            <div className="absolute right-8 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
-          )}
+        <div className="px-4 py-2.5 bg-white shrink-0 z-10 animate-slide-down w-full flex justify-center shadow-sm relative">
+          <div className="relative w-full max-w-[1600px]">
+             <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+             <input type="text" placeholder={`Search in ${hotelInfo?.name || 'menu'}...`} autoFocus value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-slate-50 border border-slate-100 rounded-xl py-3 pl-10 pr-10 text-xs font-black text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 transition-all shadow-inner" />
+             {isSearching && <div className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>}
+          </div>
         </div>
       )}
 
-      <div className="flex flex-1 overflow-hidden w-full max-w-[1600px] mx-auto relative bg-[#fafafa] lg:shadow-2xl lg:border-x border-slate-200">
+      <div className="flex flex-1 overflow-hidden w-full max-w-[1600px] mx-auto relative bg-transparent lg:shadow-2xl lg:border-x border-slate-200">
         
         {activeTab === "MENU" ? (
           <div className="flex flex-col flex-1 overflow-hidden w-full relative">
             
-            <div className="flex items-center justify-between px-3 md:px-5 py-2.5 bg-white/80 backdrop-blur-md border-b border-slate-200 shrink-0 shadow-sm z-20">
-              <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200 shadow-inner">
-                <button onClick={() => setDietaryMode("ALL")} className={`px-4 py-1.5 rounded-md text-[9px] font-black transition-all ${dietaryMode === "ALL" ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'}`}>ALL</button>
-                <button onClick={() => setDietaryMode("VEG")} className={`px-4 py-1.5 rounded-md text-[9px] font-black transition-all ${dietaryMode === "VEG" ? 'bg-emerald-50 text-emerald-700' : 'text-slate-500'}`}>VEG</button>
-                <button onClick={() => setDietaryMode("NON_VEG")} className={`px-4 py-1.5 rounded-md text-[9px] font-black transition-all ${dietaryMode === "NON_VEG" ? 'bg-rose-50 text-rose-700' : 'text-slate-500'}`}>NON-VEG</button>
+            {/* 🚨 PREMIUM FILTER BAR */}
+            <div className="flex items-center justify-between px-3 md:px-5 py-2.5 bg-white/90 border-b border-white shrink-0 shadow-sm z-20">
+              <div className="flex gap-1.5">
+                <button onClick={() => setDietaryMode("ALL")} className={`px-3 py-1 rounded-[8px] text-[10px] font-black transition-all border shadow-sm ${dietaryMode === "ALL" ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-100 text-slate-500'}`}>All</button>
+                <button onClick={() => setDietaryMode("VEG")} className={`px-3 py-1 rounded-[8px] text-[10px] font-black transition-all border flex items-center gap-1 shadow-sm ${dietaryMode === "VEG" ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-white border-slate-100 text-slate-500'}`}><VegMark/> Veg</button>
+                <button onClick={() => setDietaryMode("NON_VEG")} className={`px-3 py-1 rounded-[8px] text-[10px] font-black transition-all border flex items-center gap-1 shadow-sm ${dietaryMode === "NON_VEG" ? 'bg-rose-50 border-rose-300 text-rose-700' : 'bg-white border-slate-100 text-slate-500'}`}><NonVegMark/> Non-Veg</button>
               </div>
               {marketing?.loyalty?.isActive && (
-                <button onClick={() => setIsVipModalOpen(true)} className="flex items-center gap-1.5 bg-gradient-to-r from-amber-100 to-orange-100 text-amber-900 hover:from-amber-200 hover:to-orange-200 text-[9px] font-black uppercase tracking-widest px-4 py-2 rounded-xl border border-amber-300 shadow-sm active:scale-95 transition-all">
-                  <Sparkles size={12} className="text-orange-500"/> <span className="hidden md:inline">VIP Rewards</span>
+                <button onClick={() => setIsVipModalOpen(true)} className="flex items-center gap-1 bg-gradient-to-r from-amber-100 to-orange-100 text-amber-900 hover:from-amber-200 hover:to-orange-200 text-[9px] font-black uppercase tracking-widest px-3 py-1.5 rounded-[8px] border border-amber-300 shadow-sm active:scale-95 transition-all">
+                  <Sparkles size={12} className="text-orange-500"/> <span className="hidden md:inline">VIP</span>
                 </button>
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto custom-scrollbar pb-32 lg:pb-8 w-full bg-[#fafafa]">
+            {/* 🚨 Hardware Accelerated Scrolling Container */}
+            <div className="flex-1 overflow-y-auto custom-scrollbar pb-32 lg:pb-8 w-full bg-transparent transform-gpu">
               
               {isEntireMenuFlashDeal && !searchQuery && (
-                <div className="relative mx-3 mt-3 mb-2 rounded-[1.25rem] overflow-hidden group border border-orange-300 shadow-sm">
-                  <div className="absolute inset-0 bg-gradient-to-r from-orange-400 to-rose-500 bg-[length:200%_auto] animate-gradient opacity-10"></div>
-                  <div className="relative flex items-center justify-between px-5 py-4 bg-orange-50/90 backdrop-blur-sm">
+                <div className="relative mx-3 mt-3 mb-1 rounded-2xl overflow-hidden group border border-emerald-300 shadow-sm bg-white">
+                  <div className="absolute inset-0 bg-gradient-to-r from-emerald-400 to-teal-500 bg-[length:200%_auto] animate-gradient opacity-15"></div>
+                  <div className="relative flex items-center justify-between px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-orange-100 rounded-full flex items-center justify-center shrink-0 border border-orange-200">
-                        <Zap size={20} className="fill-orange-500 text-orange-500 animate-pulse"/>
+                      <div className="w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center shrink-0 border border-emerald-200 shadow-inner">
+                        <Zap size={16} className="fill-emerald-500 text-emerald-500 animate-pulse"/>
                       </div>
                       <div className="flex flex-col">
-                        <span className="text-[10px] font-black text-orange-600 uppercase tracking-widest leading-none mb-1">Global Flash Deal</span>
-                        <span className="text-sm md:text-base font-black text-slate-900 tracking-tight leading-none">{marketing.settings.flashDealDiscount}% OFF ENTIRE MENU</span>
-                        <span className="text-[9px] font-bold text-slate-500 mt-1 uppercase tracking-widest">Discount applied instantly at checkout</span>
+                        <span className="text-[9px] font-black text-emerald-600 uppercase tracking-widest leading-none mb-1">Global Flash Deal</span>
+                        <span className="text-sm font-black text-slate-900 tracking-tight leading-none">{marketing.settings.flashDealDiscount}% OFF ENTIRE MENU</span>
                       </div>
                     </div>
                     <div className="flex flex-col items-end">
-                      <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-1">Ends At</span>
-                      <span className="text-[11px] font-black text-rose-600 bg-white px-3 py-1.5 rounded-lg shadow-sm border border-rose-100 flex items-center gap-1.5"><Timer size={12}/> {formatTime(marketing.settings.flashDealEndTime)}</span>
+                      <span className="text-[7px] font-black text-slate-400 uppercase tracking-widest mb-1">Ends At</span>
+                      <span className="text-[10px] font-black text-emerald-700 bg-white px-2 py-1 rounded-md shadow-sm border border-emerald-100 flex items-center gap-1"><Timer size={10}/> {formatTime(marketing.settings.flashDealEndTime)}</span>
                     </div>
                   </div>
                 </div>
               )}
 
-              {!searchQuery && allSpecials.length > 0 && (
-                <div className="py-4 bg-white border-b border-slate-100 mb-3 shadow-sm">
+              {/* 🚨 ZEPTO STYLE SPECIALS */}
+              {!searchQuery && filteredSpecials.length > 0 && (
+                <div className="pt-4 pb-3 mb-2">
                   <div className="flex justify-between items-center px-4 mb-3">
-                    <h2 className="text-[11px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-1.5">
-                      <Flame size={14} className="text-orange-500"/> Featured Specials
+                    <h2 className="text-[13px] font-black text-slate-900 uppercase tracking-widest flex items-center gap-1.5">
+                      <Sparkles size={16} className="text-emerald-500"/> Featured Specials
                     </h2>
                   </div>
                   
-                  <div className="flex overflow-x-auto gap-3 px-4 pb-3 snap-x custom-scrollbar items-stretch">
+                  <div className="flex overflow-x-auto gap-3 px-4 pb-2 snap-x custom-scrollbar items-stretch transform-gpu">
                     {topSpecials.map((item: any) => {
                       const isFlash = flashDealItems?.some((f: any) => f.id === item.id);
                       return (
-                        <div key={item.id} className="snap-start shrink-0 w-[140px] md:w-[160px] bg-white rounded-2xl border border-slate-200 shadow-[0_2px_10px_rgba(0,0,0,0.04)] overflow-hidden flex flex-col relative active:scale-[0.98] hover:shadow-lg transition-all">
-                          
-                          {isFlash && marketing?.settings?.flashDealDiscount ? (
-                            <div className="absolute top-0 right-0 bg-gradient-to-l from-orange-500 to-rose-500 text-white text-[7px] md:text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-lg z-20 shadow-md animate-pulse flex items-center gap-1">
-                              <Zap size={10} className="fill-white"/> {marketing.settings.flashDealDiscount}% OFF
-                            </div>
-                          ) : item.promotionLabel ? (
-                            <div className="absolute top-0 right-0 bg-gradient-to-l from-blue-500 to-indigo-600 text-white text-[7px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-lg z-20 shadow-md">{item.promotionLabel}</div>
-                          ) : item.isHero && (
-                            <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-400 to-orange-500 text-white text-[7px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-lg z-20 shadow-md flex items-center gap-1"><Star size={8} className="fill-white"/> Hero</div>
-                          )}
-
-                          <div className="h-[90px] md:h-[110px] w-full bg-slate-50 relative">
-                            {item.imageUrl ? <img src={item.imageUrl} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center opacity-10">🍽️</div>}
-                            <div className="absolute top-1.5 left-1.5 z-10 bg-white/80 p-0.5 rounded shadow-sm backdrop-blur-sm">{item.isVeg ? <VegMark /> : <NonVegMark />}</div>
-                          </div>
-                          
-                          <div className="p-2.5 flex flex-col flex-1 justify-between bg-slate-50/50">
-                            <h3 className="text-[11px] md:text-[13px] font-black leading-tight text-slate-800 line-clamp-2 mb-2">{item.name}</h3>
-                            <div className="flex flex-col gap-1.5 mt-auto border-t border-slate-200/50 pt-1.5">
-                              <div className="flex items-end gap-1.5">
-                                <span className={`font-black text-[14px] md:text-[16px] leading-none ${isFlash ? 'text-rose-600' : 'text-slate-900'}`}>₹{getDisplayPrice(item, false)}</span>
-                                {getOriginalCrossedOutPrice(item, false) && <span className="text-[9px] text-rose-400 line-through font-black leading-none mb-[1px]">₹{getOriginalCrossedOutPrice(item, false)}</span>}
-                              </div>
-                              <div className="w-full"><CartControls item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} themePrimary={themePrimary} isComboContext={false} compact /></div>
-                            </div>
-                          </div>
+                        <div key={item.id} className="snap-start shrink-0 w-[125px] md:w-[140px] ios-specials-w">
+                           <ZomatoStyleItemCard item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} isFlash={isFlash} flashDiscount={marketing?.settings?.flashDealDiscount} />
                         </div>
                       )
                     })}
-
+                    
                     {hasMoreSpecials && (
-                      <button onClick={() => setIsSpecialsModalOpen(true)} className="snap-start shrink-0 w-[110px] md:w-[130px] bg-slate-50 rounded-[1.25rem] border-2 border-dashed border-slate-200 hover:bg-slate-100 flex flex-col items-center justify-center gap-2 active:scale-95 transition-all shadow-sm">
-                        <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-sm border border-slate-200 text-emerald-600"><ArrowRight size={18}/></div>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 text-center">View All<br/>Specials</span>
+                      <button onClick={() => {
+                        setViewAllModal({ isOpen: true, title: "Featured Specials", items: filteredSpecials, icon: <Flame size={20} className="text-orange-500"/> });
+                        setModalVisibleCount(12);
+                      }} className="snap-start shrink-0 w-[110px] bg-white rounded-[1rem] border border-slate-200 hover:bg-slate-50 flex flex-col items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_2px_10px_rgba(0,0,0,0.04)] ios-card">
+                        <div className="w-10 h-10 bg-emerald-50 rounded-full flex items-center justify-center border border-emerald-100 text-emerald-600"><ArrowRight size={18}/></div>
+                        <span className="text-[9px] font-black uppercase tracking-widest text-slate-500 text-center ios-title">View All<br/>Specials</span>
                       </button>
                     )}
                   </div>
                 </div>
               )}
 
-              <div className="flex bg-[#fafafa] min-h-[500px]">
+              <div className="flex bg-transparent min-h-[500px]">
                 
+                {/* 🚨 SAFARI-OPTIMIZED TIGHTER SIDEBAR */}
                 {!searchQuery && (
-                  <div className="w-[75px] lg:w-[240px] bg-white border-r border-slate-200 overflow-y-auto shrink-0 custom-scrollbar sticky top-0 shadow-[2px_0_10px_rgba(0,0,0,0.02)] z-10">
+                  <div className="w-[75px] lg:w-[240px] bg-white border-r border-slate-100 overflow-y-auto shrink-0 custom-scrollbar sticky top-0 z-10 py-2 shadow-sm transform-gpu ios-sidebar">
                     
                     {comboDeals.length > 0 && (
-                      <button onClick={() => setActiveCategoryId("COMBOS")} className={`w-full p-2.5 lg:p-4 flex lg:flex-row flex-col items-center lg:justify-start justify-center gap-1.5 lg:gap-3 border-b border-purple-100 transition-colors relative group ${activeCategoryId === "COMBOS" ? 'bg-gradient-to-b from-purple-50 to-white' : 'hover:bg-purple-50/30'}`}>
-                        {activeCategoryId === "COMBOS" && <div className={`absolute left-0 top-0 bottom-0 w-1.5 bg-purple-500 rounded-r-lg shadow-[2px_0_10px_rgba(168,85,247,0.4)]`}></div>}
-                        <div className={`w-10 h-10 rounded-[0.8rem] flex items-center justify-center text-sm shrink-0 shadow-sm border transition-all ${activeCategoryId === "COMBOS" ? 'bg-purple-600 border-purple-500 font-black scale-110 text-white' : 'bg-purple-50 border-purple-100 text-purple-600 font-bold'}`}>
-                          <Crown size={16}/>
+                      <button onClick={() => setActiveCategoryId("COMBOS")} className={`w-full py-2.5 px-1.5 flex lg:flex-row flex-col items-center lg:justify-start justify-center gap-1 transition-all relative ${activeCategoryId === "COMBOS" ? 'bg-slate-50 shadow-sm rounded-r-2xl border border-l-0 border-slate-100' : 'hover:bg-slate-50/50'}`}>
+                        {activeCategoryId === "COMBOS" && <div className={`absolute left-0 top-2 bottom-2 w-1 bg-purple-500 rounded-r-lg`}></div>}
+                        <div className={`w-10 h-10 rounded-[10px] flex items-center justify-center text-sm shrink-0 transition-all ${activeCategoryId === "COMBOS" ? 'bg-purple-100 text-purple-600 shadow-inner' : 'bg-slate-100 text-slate-400'}`}>
+                          <Crown size={18}/>
                         </div>
-                        <span className={`lg:hidden text-[8px] text-center leading-tight mt-1 ${activeCategoryId === "COMBOS" ? 'font-black text-purple-950' : 'font-bold text-purple-700'}`}>Combos</span>
-                        <span className={`hidden lg:block text-left text-xs font-black flex-1 ${activeCategoryId === "COMBOS" ? 'text-purple-950' : 'text-purple-700'}`}>Combo Deals</span>
+                        <span className={`lg:hidden text-[8px] text-center leading-tight mt-1 ${activeCategoryId === "COMBOS" ? 'font-black text-slate-900' : 'font-bold text-slate-500'}`}>Combos</span>
+                        <span className={`hidden lg:block text-left text-xs font-black flex-1 ${activeCategoryId === "COMBOS" ? 'text-slate-900' : 'text-slate-600'}`}>Bundle Deals</span>
                       </button>
                     )}
 
                     {categories.map((c: any) => (
-                      <button key={c.id} onClick={() => setActiveCategoryId(c.id)} className={`w-full p-2.5 lg:p-4 flex lg:flex-row flex-col items-center lg:justify-start justify-center gap-1.5 lg:gap-3 border-b border-slate-100 transition-colors relative ${activeCategoryId === c.id ? 'bg-slate-50' : 'hover:bg-slate-50/50'}`}>
-                        {activeCategoryId === c.id && <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${themeBg} rounded-r-lg`}></div>}
-                        <div className={`w-10 h-10 rounded-[0.8rem] flex items-center justify-center text-xs shrink-0 shadow-sm border transition-all ${activeCategoryId === c.id ? 'bg-white border-slate-300 font-black scale-110' : 'bg-slate-50 border-transparent text-slate-400 font-bold'}`}>
+                      <button key={c.id} onClick={() => setActiveCategoryId(c.id)} className={`w-full py-2.5 px-1.5 flex lg:flex-row flex-col items-center lg:justify-start justify-center gap-1 transition-all relative ${activeCategoryId === c.id ? 'bg-slate-50 shadow-sm rounded-r-2xl border border-l-0 border-slate-100' : 'hover:bg-slate-50/50'}`}>
+                        {activeCategoryId === c.id && <div className={`absolute left-0 top-2 bottom-2 w-1 bg-emerald-500 rounded-r-lg`}></div>}
+                        <div className={`w-10 h-10 rounded-[10px] flex items-center justify-center text-base shrink-0 transition-all overflow-hidden ${activeCategoryId === c.id ? 'bg-emerald-100 text-emerald-600 font-black shadow-inner' : 'bg-slate-100 text-slate-400 font-bold'}`}>
                           {c.name.charAt(0).toUpperCase()}
                         </div>
-                        <span className={`lg:hidden text-[8px] text-center leading-tight mt-1 ${activeCategoryId === c.id ? 'font-black text-slate-900' : 'font-bold text-slate-500'}`}>{c.name}</span>
+                        <span className={`lg:hidden text-[8px] text-center leading-tight mt-1 px-1 ${activeCategoryId === c.id ? 'font-black text-slate-900' : 'font-bold text-slate-500'}`}>{c.name}</span>
                       </button>
                     ))}
                   </div>
                 )}
 
-                <div className="flex-1 p-2 sm:p-4 w-full overflow-hidden">
+                <div className="flex-1 p-2 sm:p-4 w-full overflow-hidden bg-transparent ios-main-pad">
                   
                   {activeCategoryId === 'COMBOS' && !searchQuery ? (
-                    <div className="w-full animate-fade-in space-y-4 px-1 max-w-xl mx-auto">
-                       <h3 className="text-lg font-black tracking-tight flex items-center gap-2 text-purple-950 mb-4 px-1"><Crown size={20} className="text-purple-500"/> Bundle & Save</h3>
+                    <div key="combos" className="w-full animate-tab-switch space-y-3 max-w-xl mx-auto">
+                       <h3 className="text-base font-black tracking-tight flex items-center gap-1.5 text-slate-900 mb-3 px-1"><Crown size={16} className="text-purple-500"/> Bundle Deals</h3>
                        {comboDeals.length === 0 && <p className="text-[10px] text-slate-400 font-bold">No combos available right now.</p>}
                        {comboDeals.map((item: any) => (
                           <ComboBundleCard key={item.id} item={item} itemsCache={itemsCache} allSpecials={allSpecials} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, true)} originalPrice={getOriginalCrossedOutPrice(item, true)} />
                        ))}
                     </div>
                   ) : searchQuery ? (
-                    // 🚨 PREMIUM SEARCH UX: Explicit UI if they haven't typed 3 letters yet!
                     searchQuery.trim().length < 3 ? (
-                      <div className="w-full flex flex-col items-center justify-center py-20 animate-fade-in px-4 text-center">
+                      <div key="search-empty" className="w-full flex flex-col items-center justify-center py-20 animate-fade-in px-4 text-center">
                         <div className="relative mb-5">
-                           <div className="absolute inset-0 bg-amber-200 rounded-full blur-xl opacity-50 animate-pulse"></div>
-                           <div className="w-16 h-16 bg-gradient-to-br from-amber-50 to-orange-50 rounded-full flex items-center justify-center border border-amber-200 shadow-sm relative z-10">
-                              <Search size={28} className="text-amber-500" />
+                           <div className="absolute inset-0 bg-emerald-200 rounded-full blur-xl opacity-50 animate-pulse"></div>
+                           <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center border border-white shadow-sm relative z-10">
+                              <Search size={24} className="text-emerald-500" />
                            </div>
                         </div>
-                        <h3 className="text-xl font-black text-slate-900 tracking-tight mb-2">Keep typing...</h3>
-                        <p className="text-xs font-bold text-slate-500 max-w-[250px] leading-relaxed">Please enter at least <span className="text-amber-600 font-black">3 characters</span> to search the entire menu.</p>
+                        <h3 className="text-lg font-black text-slate-900 tracking-tight mb-2">Keep typing...</h3>
+                        <p className="text-[10px] font-bold text-slate-500 max-w-[250px] leading-relaxed">Please enter at least <span className="text-emerald-600 font-black">3 characters</span> to search the menu.</p>
                       </div>
                     ) : (
-                      <div className="space-y-4 w-full animate-fade-in">
-                        <div className="flex items-center justify-between px-1 mb-4">
-                           <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Global Search Results</h3>
-                           {isSearching && <span className="text-[9px] font-black text-amber-500 bg-amber-50 px-2 py-1 rounded-md animate-pulse shadow-sm">Searching...</span>}
+                      <div key={searchQuery} className="space-y-3 w-full animate-fade-in">
+                        <div className="flex items-center justify-between px-1 mb-2">
+                           <h3 className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Search Results</h3>
+                           {isSearching && <span className="text-[8px] font-black text-emerald-600 bg-emerald-50 px-2 py-1 rounded shadow-sm">Searching...</span>}
                         </div>
-                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
-                          {/* 🚨 PREMIUM EMPTY STATE: If >3 chars typed but nothing found */}
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 ios-grid">
                           {filteredActiveItems.length === 0 && !isSearching ? (
-                            <div className="col-span-full py-12 flex flex-col items-center text-center bg-white rounded-[1.5rem] border border-dashed border-slate-200 shadow-sm mx-1">
-                               <p className="text-sm font-black text-slate-800">No items found for "{searchQuery}"</p>
-                               <p className="text-xs font-bold text-slate-400 mt-2">Try searching for something else.</p>
+                            <div className="col-span-full py-12 flex flex-col items-center text-center bg-white rounded-[1.25rem] border border-dashed border-slate-200 shadow-sm mx-1">
+                               <p className="text-xs font-black text-slate-800">No items found for "{searchQuery}"</p>
                             </div>
                           ) : (
                             filteredActiveItems.map((item: any) => <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} isFlash={flashDealItems?.some((f:any)=>f.id===item.id)} flashDiscount={marketing?.settings?.flashDealDiscount}/>)
@@ -241,27 +236,33 @@ export default function MenuScreen({
                       </div>
                     )
                   ) : (
-                    <div className="w-full animate-fade-in">
-                      <h3 className="text-base md:text-xl font-black mb-4 px-1 tracking-tight text-slate-900">{activeCategoryData?.name}</h3>
+                    // 🚨 KEYED DIV FOR SILKY SMOOTH CATEGORY SWITCHING ANIMATION
+                    <div key={activeCategoryId} className="w-full animate-tab-switch">
+                      <h3 className="text-base md:text-lg font-black mb-3 px-1 tracking-tight text-slate-900">{activeCategoryData?.name}</h3>
                       {(() => {
-                        const isExpanded = expandedCategories[activeCategoryId || ""];
-                        const visibleItems = isExpanded ? filteredActiveItems : filteredActiveItems.slice(0, visibleCount);
-                        const hiddenCount = filteredActiveItems.length - visibleCount;
+                        const INLINE_LIMIT = 6;
+                        const visibleItems = filteredActiveItems.slice(0, INLINE_LIMIT);
+                        const hasMoreCategoryItems = filteredActiveItems.length > INLINE_LIMIT;
 
                         return (
                           <>
                             {visibleItems.length === 0 && <p className="text-[10px] text-slate-400 font-bold mt-4 px-2">No items available.</p>}
-                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 w-full">
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 w-full pb-6 ios-grid">
                               {visibleItems.map((item: any) => (
                                 <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} isFlash={flashDealItems?.some((f:any)=>f.id===item.id)} flashDiscount={marketing?.settings?.flashDealDiscount}/>
                               ))}
+                              
+                              {/* 🚨 ZEPTO CATEGORY "SEE ALL" BOX */}
+                              {hasMoreCategoryItems && (
+                                <button onClick={() => {
+                                  setViewAllModal({ isOpen: true, title: activeCategoryData?.name || "Items", items: filteredActiveItems, icon: <Search size={16} className="text-emerald-500"/> });
+                                  setModalVisibleCount(12);
+                                }} className="bg-white rounded-[1rem] border-2 border-dashed border-slate-200 hover:bg-slate-50 flex flex-col items-center justify-center gap-2 active:scale-95 transition-all shadow-[0_2px_10px_rgba(0,0,0,0.04)] min-h-[160px] ios-card">
+                                  <div className="w-10 h-10 bg-emerald-50 rounded-full flex items-center justify-center border border-emerald-100 text-emerald-600"><ArrowRight size={18}/></div>
+                                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 text-center ios-title">View All<br/>{filteredActiveItems.length} Items</span>
+                                </button>
+                              )}
                             </div>
-                            
-                            {!isExpanded && hiddenCount > 0 && (
-                              <button onClick={() => setVisibleCount((prev: number) => prev + 12)} className="w-full md:max-w-xs mx-auto mt-6 py-3 bg-white border border-slate-200 text-slate-600 font-black text-[10px] uppercase tracking-widest rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm hover:shadow-md">
-                                <ChevronDown size={14}/> Show {hiddenCount} More
-                              </button>
-                            )}
                           </>
                         );
                       })()}
@@ -276,48 +277,48 @@ export default function MenuScreen({
             <div className="max-w-2xl mx-auto w-full">
               
               {customer && (
-                <div className="bg-gradient-to-r from-slate-900 to-slate-800 p-5 rounded-[1.5rem] shadow-[0_15px_30px_rgba(0,0,0,0.15)] mb-8 flex justify-between items-center text-white border border-slate-700 relative overflow-hidden group">
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl group-hover:bg-emerald-500/20 transition-all"></div>
-                  <div className="flex items-center gap-4 relative z-10">
-                    <div className="w-14 h-14 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center font-black text-2xl border-2 border-white/20 shadow-inner">
-                      {customer.name?.charAt(0).toUpperCase() || <User size={24}/>}
+                <div className="bg-gradient-to-r from-emerald-800 to-slate-900 p-4 rounded-[1.25rem] shadow-lg mb-6 flex justify-between items-center text-white border border-emerald-700/50 relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/20 rounded-full blur-3xl group-hover:bg-emerald-400/30 transition-all"></div>
+                  <div className="flex items-center gap-3 relative z-10">
+                    <div className="w-12 h-12 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center font-black text-xl border-2 border-white/20 shadow-inner">
+                      {customer.name?.charAt(0).toUpperCase() || <User size={20}/>}
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-[10px] text-emerald-400 font-black uppercase tracking-widest mb-0.5">Welcome Back</span>
-                      <span className="text-xl font-black tracking-tight leading-none text-white">{customer.name}</span>
-                      <span className="text-[11px] font-bold text-slate-400 mt-1">{customer.phone}</span>
+                      <span className="text-[9px] text-emerald-300 font-black uppercase tracking-widest mb-0.5">Welcome Back</span>
+                      <span className="text-lg font-black tracking-tight leading-none text-white">{customer.name}</span>
+                      <span className="text-[10px] font-bold text-slate-300 mt-1">{customer.phone}</span>
                     </div>
                   </div>
                   <div className="bg-white/10 px-3 py-1.5 rounded-lg border border-white/10 flex flex-col items-center relative z-10">
-                      <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest">Total Spent</span>
+                      <span className="text-[8px] font-black text-emerald-300 uppercase tracking-widest">Total Spent</span>
                       <span className="text-sm font-black">₹{customerStats?.spent || 0}</span>
                   </div>
                 </div>
               )}
 
-              <h2 className="text-xl font-black text-slate-900 mb-6 flex items-center gap-2"><Receipt size={20}/> Past Orders</h2>
+              <h2 className="text-lg font-black text-slate-900 mb-4 flex items-center gap-2"><Receipt size={18}/> Past Orders</h2>
               
               {pastOrders.length === 0 ? (
-                <p className="text-sm text-slate-400 font-bold text-center py-10 border border-dashed border-slate-200 rounded-2xl bg-white">You have no past orders.</p>
+                <p className="text-xs text-slate-400 font-bold text-center py-8 border border-dashed border-slate-200 rounded-2xl bg-white/60">You have no past orders.</p>
               ) : (
                 pastOrders.map((order: any) => (
-                  <div key={order.id} className="bg-white p-5 rounded-[1.5rem] shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-200 mb-4 hover:shadow-md transition-all">
-                    <div className="flex justify-between items-center mb-4 border-b border-slate-50 pb-3">
-                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{new Date(order.createdAt).toLocaleDateString('en-IN', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span>
-                      <span className="text-[9px] font-black uppercase bg-slate-100 px-2.5 py-1 rounded-md text-slate-600">{order.status}</span>
+                  <div key={order.id} className="bg-white p-4 rounded-[1.25rem] shadow-sm border border-slate-100 mb-3 hover:shadow-md transition-all">
+                    <div className="flex justify-between items-center mb-3 border-b border-slate-50 pb-2">
+                      <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">{new Date(order.createdAt).toLocaleDateString('en-IN', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span>
+                      <span className="text-[8px] font-black uppercase bg-emerald-50 px-2 py-1 rounded text-emerald-600 border border-emerald-100">{order.status}</span>
                     </div>
-                    <div className="space-y-2 mb-5">
+                    <div className="space-y-1.5 mb-4">
                       {order.items?.map((oi: any) => (
-                        <div key={oi.id} className="flex justify-between text-xs text-slate-800 font-bold">
+                        <div key={oi.id} className="flex justify-between text-[11px] text-slate-800 font-bold">
                           <span><span className="text-emerald-600 mr-2">{oi.quantity}x</span> {oi.menuItem?.name}</span>
                           <span>₹{(oi.menuItem?.price || 0) * oi.quantity}</span>
                         </div>
                       ))}
                     </div>
-                    <div className="flex justify-between items-center pt-3 border-t border-slate-100">
+                    <div className="flex justify-between items-center pt-3 border-t border-slate-50">
                       <div className="flex flex-col">
-                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total Paid</span>
-                        <span className="text-base font-black text-slate-900">₹{order.totalAmount}</span>
+                        <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Total Paid</span>
+                        <span className="text-sm font-black text-slate-900">₹{order.totalAmount}</span>
                       </div>
                       <button onClick={() => {
                         if (typeof setCart === 'function') {
@@ -345,7 +346,7 @@ export default function MenuScreen({
                         }
                         setActiveTab("MENU");
                         toast.success("Items added to cart!");
-                      }} className="text-[9px] font-black bg-slate-900 text-white px-5 py-2.5 rounded-xl uppercase tracking-widest active:scale-95 transition-all shadow-md">
+                      }} className="text-[9px] font-black bg-emerald-600 text-white px-4 py-2 rounded-lg uppercase tracking-widest active:scale-95 transition-all shadow-sm">
                         Reorder
                       </button>
                     </div>
@@ -357,7 +358,7 @@ export default function MenuScreen({
                 <button
                   onClick={loadMoreOrders}
                   disabled={isFetchingMore}
-                  className="w-full mt-2 py-4 bg-white border border-slate-200 text-slate-600 font-black text-[11px] uppercase tracking-widest rounded-[1.25rem] flex items-center justify-center gap-2 hover:bg-slate-50 active:scale-95 transition-all shadow-sm"
+                  className="w-full mt-2 py-3 bg-white border border-slate-200 text-emerald-600 font-black text-[10px] uppercase tracking-widest rounded-[1rem] flex items-center justify-center gap-2 active:scale-95 transition-all shadow-sm"
                 >
                   {isFetchingMore ? "Loading..." : "Show More Orders ⬇"}
                 </button>
@@ -366,29 +367,30 @@ export default function MenuScreen({
           </div>
         )}
 
-        <div className="hidden lg:flex w-[400px] shrink-0 bg-white border-l border-slate-200 flex-col h-full relative z-20 shadow-[-10px_0_30px_rgba(0,0,0,0.02)]">
-          <div className="p-6 border-b border-slate-100 bg-slate-50/50">
-            <h2 className="text-2xl font-black text-slate-900 flex items-center gap-2"><ShoppingCart size={24}/> Your Table</h2>
-            {tableNumber ? <p className="text-xs font-bold text-emerald-600 mt-1.5 uppercase tracking-widest">Table {tableNumber}</p> : <p className="text-xs font-bold text-rose-500 mt-1.5 uppercase tracking-widest">Please Scan QR</p>}
+        {/* Desktop Sidebar */}
+        <div className="hidden lg:flex w-[350px] shrink-0 bg-white border-l border-slate-100 flex-col h-full relative z-20 shadow-[-10px_0_30px_rgba(0,0,0,0.02)]">
+          <div className="p-5 border-b border-slate-100 bg-white">
+            <h2 className="text-xl font-black text-slate-900 flex items-center gap-2"><ShoppingCart size={20}/> Your Table</h2>
+            {tableNumber ? <p className="text-[10px] font-bold text-emerald-600 mt-1 uppercase tracking-widest">Table {tableNumber}</p> : <p className="text-[10px] font-bold text-rose-500 mt-1 uppercase tracking-widest">Please Scan QR</p>}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-5 custom-scrollbar">
+          <div className="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
             {totalItems === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center opacity-40">
-                <ShoppingCart size={56} className="mb-4 text-slate-400" />
-                <p className="text-sm font-black text-slate-500">Your cart is empty</p>
+                <ShoppingCart size={48} className="mb-3 text-slate-400" />
+                <p className="text-xs font-black text-slate-500">Your cart is empty</p>
               </div>
             ) : (
               cartArray.map((c: any) => (
-                <div key={c.isComboContext ? `${c.item.id}_combo` : c.item.id} className="flex justify-between items-center bg-slate-50 p-3 rounded-2xl border border-slate-100">
-                  <div className="flex-1 pr-3 pl-1">
-                    <p className="text-sm font-black text-slate-800 leading-tight mb-1 line-clamp-1">
+                <div key={c.isComboContext ? `${c.item.id}_combo` : c.item.id} className="flex justify-between items-center bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                  <div className="flex-1 pr-2 pl-1">
+                    <p className="text-xs font-black text-slate-800 leading-tight mb-1 line-clamp-1">
                        {c.item.name}
-                       {c.isComboContext && <span className="ml-1 text-[8px] bg-purple-100 text-purple-700 px-1 py-0.5 rounded uppercase tracking-widest">Combo</span>}
+                       {c.isComboContext && <span className="ml-1 text-[7px] bg-purple-100 text-purple-700 px-1 py-0.5 rounded uppercase tracking-widest">Combo</span>}
                     </p>
-                    <p className="text-xs font-bold text-slate-500">₹{c.pricePaid}</p>
+                    <p className="text-[10px] font-bold text-emerald-600">₹{c.pricePaid}</p>
                   </div>
-                  <div className="w-[90px] shrink-0">
+                  <div className="w-[85px] shrink-0">
                     <CartControls item={c.item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} themePrimary={themePrimary} isComboContext={c.isComboContext} />
                   </div>
                 </div>
@@ -397,17 +399,17 @@ export default function MenuScreen({
           </div>
 
           {totalItems > 0 && (
-            <div className="p-6 bg-white border-t border-slate-200 shadow-[0_-10px_30px_rgba(0,0,0,0.03)]">
-              <div className="space-y-2 mb-5 bg-slate-50 p-4 rounded-2xl border border-slate-100">
-                <div className="flex justify-between text-base font-black text-slate-900">
+            <div className="p-5 bg-white border-t border-slate-100 shadow-[0_-10px_30px_rgba(0,0,0,0.02)]">
+              <div className="space-y-1.5 mb-4 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <div className="flex justify-between text-sm font-black text-slate-900">
                   <span>Subtotal</span><span>₹{cartSubtotal}</span>
                 </div>
-                <p className="text-[10px] font-bold text-slate-400 text-right">Taxes applied at checkout</p>
+                <p className="text-[9px] font-bold text-slate-400 text-right">Taxes applied at checkout</p>
               </div>
               <button onClick={() => {
                 if (!tableNumber) return alert("Please scan QR on table to order.");
                 setCheckoutPhase("PAYMENT");
-              }} className="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black py-4.5 rounded-2xl shadow-[0_8px_20px_rgba(16,185,129,0.3)] active:scale-95 transition-all text-xs uppercase tracking-widest flex justify-center items-center gap-2">
+              }} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl shadow-[0_8px_15px_rgba(16,185,129,0.3)] active:scale-95 transition-all text-xs uppercase tracking-widest flex justify-center items-center gap-2">
                 Checkout ➔
               </button>
             </div>
@@ -415,34 +417,37 @@ export default function MenuScreen({
         </div>
       </div>
 
+      {/* 🚨 ZEPTO-STYLE FLOATING CART PILL */}
       {totalItems > 0 && activeTab === "MENU" && (
-        <div className="lg:hidden fixed bottom-[70px] left-3 right-3 z-40 animate-slide-up">
-          <div className="flex justify-between items-center bg-[#0f172a] text-white p-2 pl-4 rounded-[1.5rem] shadow-[0_10px_40px_rgba(0,0,0,0.3)] backdrop-blur-xl border border-white/10">
-            <div className="flex flex-col">
-              <span className="text-[9px] font-black uppercase tracking-widest text-emerald-400">{totalItems} Item{totalItems > 1 ? 's' : ''}</span>
-              <span className="text-sm font-black tracking-tight mt-0.5">₹{subtotalToPay} <span className="text-[8px] font-normal opacity-60 ml-0.5">+Taxes</span></span>
-            </div>
-            <button onClick={() => {
+        <div className="lg:hidden fixed bottom-[65px] left-3 right-3 z-40 animate-slide-up">
+          <div onClick={() => {
               if (!tableNumber) return alert("Please scan QR on table to order.");
               setCheckoutPhase("PAYMENT");
-            }} className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white px-5 py-3 rounded-2xl font-black text-[10px] active:scale-95 transition-all tracking-widest uppercase flex items-center gap-1 shadow-lg shadow-emerald-500/30">
-              Checkout <ChevronRight size={14}/>
-            </button>
+            }} className="flex justify-between items-center bg-emerald-700 text-white p-2.5 px-4 rounded-[1rem] shadow-[0_10px_25px_rgba(4,120,87,0.4)] cursor-pointer active:scale-[0.98] transition-transform border border-emerald-600">
+            <div className="flex flex-col">
+              <span className="text-[9px] font-black uppercase tracking-widest text-emerald-200">{totalItems} Item{totalItems > 1 ? 's' : ''}</span>
+              <span className="text-sm font-black tracking-tight mt-0.5 flex items-center gap-1">₹{subtotalToPay} <span className="text-[8px] font-normal opacity-80">+taxes</span></span>
+            </div>
+            <div className="flex items-center gap-1 font-black text-[11px] tracking-widest uppercase bg-white/20 px-3 py-1.5 rounded-lg">
+              View Cart <ChevronRight size={14}/>
+            </div>
           </div>
         </div>
       )}
 
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t border-slate-200 pb-safe pt-1.5 z-50 w-full shadow-[0_-10px_30px_rgba(0,0,0,0.05)]">
-        <div className="flex justify-around px-2 pb-1 max-w-md mx-auto">
-          <button onClick={() => setActiveTab("MENU")} className={`flex flex-col items-center gap-1 p-2 w-1/2 rounded-2xl transition-all ${activeTab === "MENU" ? themePrimary : "text-slate-400 hover:bg-slate-50"}`}>
-            <span className={`text-2xl transition-transform ${activeTab === "MENU" && "scale-110 -translate-y-1"}`}>🍽️</span><span className="text-[9px] font-black uppercase tracking-widest">Menu</span>
+      {/* 🚨 COMPACT BOTTOM NAVIGATION */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 border-t border-slate-100 pb-safe z-50 w-full shadow-[0_-5px_20px_rgba(0,0,0,0.03)]">
+        <div className="flex justify-around px-2 py-1 max-w-md mx-auto">
+          <button onClick={() => setActiveTab("MENU")} className={`flex flex-col items-center gap-1 p-1.5 w-1/2 rounded-xl transition-all ${activeTab === "MENU" ? "text-emerald-600" : "text-slate-400 hover:bg-slate-50"}`}>
+            <span className={`text-xl transition-transform ${activeTab === "MENU" && "scale-110 -translate-y-0.5"}`}>🍽️</span><span className="text-[9px] font-black uppercase tracking-widest">Menu</span>
           </button>
-          <button onClick={() => setActiveTab("PAST_ORDERS")} className={`flex flex-col items-center gap-1 p-2 w-1/2 rounded-2xl transition-all ${activeTab === "PAST_ORDERS" ? "text-slate-900" : "text-slate-400 hover:bg-slate-50"}`}>
-            <span className={`text-2xl transition-transform ${activeTab === "PAST_ORDERS" && "scale-110 -translate-y-1"}`}>🧾</span><span className="text-[9px] font-black uppercase tracking-widest">Orders</span>
+          <button onClick={() => setActiveTab("PAST_ORDERS")} className={`flex flex-col items-center gap-1 p-1.5 w-1/2 rounded-xl transition-all ${activeTab === "PAST_ORDERS" ? "text-emerald-600" : "text-slate-400 hover:bg-slate-50"}`}>
+            <span className={`text-xl transition-transform ${activeTab === "PAST_ORDERS" && "scale-110 -translate-y-0.5"}`}>🧾</span><span className="text-[9px] font-black uppercase tracking-widest">Orders</span>
           </button>
         </div>
       </div>
 
+      {/* VIP Modal */}
       {isVipModalOpen && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-sm overflow-hidden flex flex-col animate-slide-up relative border border-slate-100">
@@ -521,91 +526,121 @@ export default function MenuScreen({
         </div>
       )}
 
-      {/* ALL CAMPAIGNS MODAL */}
-      {isSpecialsModalOpen && (
-        <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-md z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
-          <div className="bg-[#fafafa] rounded-t-[2rem] sm:rounded-3xl shadow-2xl w-full max-w-3xl h-[85vh] sm:h-[80vh] overflow-hidden flex flex-col animate-slide-up relative">
-            <div className="p-4 sm:p-6 border-b border-slate-200 flex justify-between items-center bg-white shrink-0 sticky top-0 z-20">
+      {/* 🚨 UNIFIED "VIEW ALL" MODAL ENGINE */}
+      {viewAllModal.isOpen && (
+        <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
+          <div className="bg-white rounded-t-[2rem] sm:rounded-3xl shadow-2xl w-full max-w-3xl h-[85vh] sm:h-[80vh] overflow-hidden flex flex-col animate-slide-up relative">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex justify-between items-center bg-white shrink-0 sticky top-0 z-20 shadow-sm">
               <div>
-                <h2 className="font-black text-lg sm:text-xl text-slate-900 flex items-center gap-2"><Flame size={20} className="text-orange-500"/> All Active Specials</h2>
-                <p className="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Grab these deals before they end!</p>
+                <h2 className="font-black text-base sm:text-lg text-slate-900 flex items-center gap-1.5">
+                  {viewAllModal.icon || <Sparkles size={16} className="text-emerald-500"/>} 
+                  {viewAllModal.title}
+                </h2>
               </div>
-              <button onClick={() => setIsSpecialsModalOpen(false)} className="w-8 h-8 sm:w-10 sm:h-10 bg-slate-100 text-slate-500 rounded-full flex items-center justify-center font-black hover:bg-slate-200 shrink-0 shadow-sm"><X size={18}/></button>
+              <button onClick={() => { setViewAllModal({ isOpen: false, title: "", items: [] }); setModalVisibleCount(12); }} className="w-8 h-8 sm:w-10 sm:h-10 bg-slate-50 text-slate-500 rounded-full flex items-center justify-center font-black hover:bg-slate-100 shrink-0 border border-slate-200"><X size={16}/></button>
             </div>
             
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 custom-scrollbar bg-[#fafafa]">
-               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
-                 {allSpecials.map((item: any) => (
-                    <SquareItemCard 
-                      key={item.id} item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} 
-                      currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} 
-                      themePrimary={themePrimary} isFlash={flashDealItems?.some((f:any)=>f.id===item.id)} 
-                      flashDiscount={marketing?.settings?.flashDealDiscount} 
-                    />
+            <div className="flex-1 overflow-y-auto p-3 sm:p-5 custom-scrollbar bg-slate-50/50 relative transform-gpu">
+               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 ios-grid">
+                 {viewAllModal.items.slice(0, modalVisibleCount).map((item: any) => (
+                    <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} isFlash={flashDealItems?.some((f:any)=>f.id===item.id)} flashDiscount={marketing?.settings?.flashDealDiscount} />
                  ))}
                </div>
+               
+               {modalVisibleCount < viewAllModal.items.length && (
+                 <button onClick={() => setModalVisibleCount(prev => prev + 12)} className="w-full md:max-w-xs mx-auto mt-6 mb-10 py-3 bg-white border border-slate-200 text-emerald-600 font-black text-[10px] uppercase tracking-widest rounded-xl flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm hover:shadow-md">
+                    <ChevronDown size={14}/> Load More Items
+                 </button>
+               )}
             </div>
           </div>
         </div>
       )}
+
+      {/* 🚨 SAFARI SHRINK HACKS & TAB ANIMATIONS */}
+      <style dangerouslySetInnerHTML={{__html: `
+        .custom-scrollbar::-webkit-scrollbar { display: none; } 
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom, 16px); }
+        .animate-slide-up { animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        
+        .animate-tab-switch { animation: tabSwitch 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes tabSwitch {
+          from { opacity: 0; transform: translateY(10px) scale(0.98); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* 🚨 MAGIC SAFARI SHRINK CSS (Only affects iPhones, ignores Android) */
+        @supports (-webkit-touch-callout: none) {
+          .ios-card { padding: 0.3rem !important; border-radius: 0.75rem !important; }
+          .ios-img-box { height: 64px !important; border-radius: 8px !important; }
+          .ios-zomato-img-box { height: 85px !important; border-radius: 10px !important; }
+          .ios-title { font-size: 10px !important; line-height: 1.15 !important; margin-top: 2px !important; }
+          .ios-price { font-size: 12px !important; }
+          .ios-cart-wrap { bottom: -8px !important; width: 90% !important; }
+          .ios-cart-btn { height: 22px !important; font-size: 10px !important; }
+          .ios-cart-btn span { font-size: 10px !important; }
+          .ios-sidebar { width: 70px !important; }
+          .ios-grid { gap: 6px !important; }
+          .ios-main-pad { padding: 6px !important; }
+          .ios-specials-w { width: 110px !important; }
+        }
+      `}} />
     </div>
   );
 }
 
+// 🚨 COMBOS UI WITHOUT GLASSMORPHISM (HIGH PERFORMANCE)
 function ComboBundleCard({ item, itemsCache, allSpecials, cart, addToCart, removeFromCart, currentPrice, originalPrice }: any) {
   const addonNames = item.promotionText ? item.promotionText.replace("Includes: ", "").split(" + ").map((s:string) => s.trim()).filter((s:string) => s && s.toLowerCase() !== item.name.toLowerCase()) : [];
-
   const getAddonImg = (name: string) => {
-      for (const cat in itemsCache) {
-          const found = itemsCache[cat].find((i:any) => i.name.toLowerCase() === name.toLowerCase());
-          if (found && found.imageUrl) return found.imageUrl;
-      }
+      for (const cat in itemsCache) { const found = itemsCache[cat].find((i:any) => i.name.toLowerCase() === name.toLowerCase()); if (found && found.imageUrl) return found.imageUrl; }
       const foundSpecial = allSpecials?.find((i:any) => i.name.toLowerCase() === name.toLowerCase());
       if (foundSpecial && foundSpecial.imageUrl) return foundSpecial.imageUrl;
       return null;
   };
 
   return (
-    <div className="bg-white border-2 border-purple-100 p-1.5 rounded-[1.75rem] shadow-md hover:shadow-lg transition-all w-full relative overflow-hidden group">
-        <div className="absolute top-0 right-0 bg-gradient-to-l from-rose-500 to-orange-500 text-white text-[8px] font-black px-3 py-1 rounded-bl-xl z-10 shadow-sm uppercase tracking-widest animate-pulse">Combo Deal</div>
+    <div className="bg-white border border-purple-100 p-1.5 rounded-[1.25rem] shadow-sm hover:shadow-md transition-all w-full relative overflow-hidden group mx-1 ios-card">
+        <div className="absolute top-0 right-0 bg-gradient-to-l from-purple-500 to-indigo-500 text-white text-[7px] font-black px-2 py-0.5 rounded-bl-lg z-10 shadow-sm uppercase tracking-widest animate-pulse">Combo</div>
         
-        <div className="p-3">
-            <h3 className="font-black text-sm md:text-base text-purple-950 mb-3 line-clamp-1 pr-20">{item.name}</h3>
+        <div className="p-2">
+            <h3 className="font-black text-[13px] md:text-sm text-purple-950 mb-2 line-clamp-1 pr-14 ios-title">{item.name}</h3>
             
-            <div className="flex items-center gap-2 md:gap-3 mb-5 overflow-x-auto custom-scrollbar pb-2">
-                <div className="shrink-0 flex flex-col items-center gap-1.5">
-                    <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl border border-purple-200 overflow-hidden shadow-sm bg-slate-50 relative">
+            <div className="flex items-center gap-1.5 md:gap-2 mb-3 overflow-x-auto custom-scrollbar pb-1 transform-gpu">
+                <div className="shrink-0 flex flex-col items-center gap-1">
+                    <div className="w-14 h-14 md:w-16 md:h-16 rounded-xl border border-purple-100 overflow-hidden shadow-sm bg-white relative ios-img-box">
                         {item.imageUrl ? <img src={item.imageUrl} className="w-full h-full object-cover"/> : <div className="w-full h-full flex items-center justify-center opacity-10">🍽️</div>}
-                        <div className="absolute top-1 left-1 bg-white/80 p-[1px] rounded backdrop-blur-sm">{item.isVeg ? <VegMark /> : <NonVegMark />}</div>
+                        <div className="absolute top-0.5 left-0.5 bg-white p-[1px] rounded shadow-sm">{item.isVeg ? <VegMark /> : <NonVegMark />}</div>
                     </div>
-                    <span className="text-[9px] md:text-[10px] font-black text-purple-900 max-w-[64px] md:max-w-[80px] truncate text-center leading-tight">{item.name}</span>
+                    <span className="text-[8px] md:text-[9px] font-bold text-purple-800 max-w-[56px] truncate text-center leading-tight">{item.name}</span>
                 </div>
 
                 {addonNames.map((addon: string, idx: number) => {
                     const img = getAddonImg(addon);
                     return (
                         <React.Fragment key={idx}>
-                            <Plus size={16} className="text-purple-300 shrink-0" />
-                            <div className="shrink-0 flex flex-col items-center gap-1.5">
-                                <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl border border-dashed border-purple-300 overflow-hidden shadow-sm flex items-center justify-center bg-purple-50">
-                                    {img ? <img src={img} className="w-full h-full object-cover"/> : <span className="text-purple-400 font-black text-xl">{addon.charAt(0).toUpperCase()}</span>}
+                            <Plus size={12} className="text-purple-300 shrink-0" />
+                            <div className="shrink-0 flex flex-col items-center gap-1">
+                                <div className="w-14 h-14 md:w-16 md:h-16 rounded-xl border border-dashed border-purple-300 overflow-hidden shadow-sm flex items-center justify-center bg-purple-50 ios-img-box">
+                                    {img ? <img src={img} className="w-full h-full object-cover"/> : <span className="text-purple-400 font-black text-sm">{addon.charAt(0).toUpperCase()}</span>}
                                 </div>
-                                <span className="text-[9px] md:text-[10px] font-bold text-slate-600 max-w-[64px] md:max-w-[80px] truncate text-center leading-tight">{addon}</span>
+                                <span className="text-[8px] md:text-[9px] font-bold text-slate-500 max-w-[56px] truncate text-center leading-tight">{addon}</span>
                             </div>
                         </React.Fragment>
                     )
                 })}
             </div>
 
-            <div className="flex justify-between items-center bg-purple-50/50 p-3 rounded-[1.25rem] border border-purple-100">
+            <div className="flex justify-between items-center bg-purple-50 p-2 rounded-xl border border-purple-100/50">
                 <div className="flex flex-col">
-                    <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest leading-none mb-1.5">Total Deal Price</span>
-                    <div className="flex items-end gap-2">
-                        <span className="text-xl md:text-2xl font-black text-purple-700 leading-none">₹{currentPrice}</span>
-                        {originalPrice && <span className="text-[11px] md:text-xs line-through text-rose-500 font-black leading-none mb-0.5">₹{originalPrice}</span>}
+                    <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Total Deal</span>
+                    <div className="flex items-end gap-1.5">
+                        <span className="text-lg font-black text-purple-700 leading-none ios-price">₹{currentPrice}</span>
+                        {originalPrice && <span className="text-[10px] line-through text-rose-400 font-black leading-none mb-[2px]">₹{originalPrice}</span>}
                     </div>
                 </div>
-                <div className="w-[100px]">
+                <div className="w-[85px]">
                     <CartControls item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} themePrimary="text-purple-600" isComboContext={true} />
                 </div>
             </div>
@@ -614,36 +649,78 @@ function ComboBundleCard({ item, itemsCache, allSpecials, cart, addToCart, remov
   )
 }
 
+// 🚨 ZOMATO STYLE: HIGH-PERFORMANCE CARDS
+function ZomatoStyleItemCard({ item, cart, addToCart, removeFromCart, currentPrice, originalPrice, themePrimary, isFlash = false, flashDiscount = 0 }: any) {
+  if (!item.isAvailable) return null;
+
+  return (
+    <div className="bg-white flex flex-col gap-1.5 relative rounded-[1rem] p-1.5 shadow-[0_2px_10px_rgba(0,0,0,0.04)] border border-slate-100 hover:shadow-md transition-all ios-card">
+      <div className="w-full aspect-square rounded-xl bg-slate-50 overflow-visible relative border border-slate-50 ios-zomato-img-box">
+        <div className="w-full h-full rounded-xl overflow-hidden relative">
+          {item.imageUrl ? <img src={item.imageUrl} loading="lazy" className="w-full h-full object-cover" alt={item.name} /> : <div className="w-full h-full flex items-center justify-center text-2xl opacity-10">🍽️</div>}
+          <div className="absolute top-1.5 left-1.5 bg-white p-[2px] rounded shadow-sm">{item.isVeg ? <VegMark /> : <NonVegMark />}</div>
+          
+          {isFlash && flashDiscount > 0 ? (
+            <div className="absolute top-1.5 right-0 bg-emerald-500 text-white text-[7px] md:text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-l shadow-md animate-pulse flex items-center gap-0.5">
+               <Zap size={8} className="fill-white"/> {flashDiscount}% OFF
+            </div>
+          ) : item.promotionLabel && item.promotionLabel !== 'Combo Deal' ? (
+            <div className="absolute top-1.5 right-0 bg-blue-600 text-white text-[6px] font-black uppercase tracking-widest px-2 py-0.5 rounded-l shadow-md">{item.promotionLabel}</div>
+          ) : item.isHero && (
+            <div className="absolute top-1.5 right-0 bg-amber-500 text-white text-[6px] font-black uppercase tracking-widest px-2 py-0.5 rounded-l shadow-md flex items-center gap-0.5"><Star size={6} className="fill-white"/> Hero</div>
+          )}
+        </div>
+
+        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-[85%] z-10 shadow-[0_4px_12px_rgba(0,0,0,0.1)] rounded-md bg-white ios-cart-wrap">
+           <CartControls item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} themePrimary={themePrimary} isComboContext={false} />
+        </div>
+      </div>
+      
+      <div className="pt-3.5 pb-1 flex flex-col items-center text-center px-0.5">
+        <h3 className="font-black text-[11px] md:text-[12px] leading-tight line-clamp-2 text-slate-800 ios-title">{item.name}</h3>
+        {/* 🚨 HIGHLIGHTED PREMIUM PRICING */}
+        <div className="flex items-end justify-center gap-1 mt-1 bg-emerald-50/50 px-1.5 py-[2px] rounded border border-emerald-50">
+          <span className={`font-black text-[14px] md:text-[15px] leading-none ios-price ${isFlash ? 'text-emerald-600' : 'text-slate-900'}`}>₹{currentPrice}</span>
+          {originalPrice && <span className="text-[9px] line-through font-bold text-rose-400 leading-none mb-[2px]">₹{originalPrice}</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// 🚨 COMPACT MENU ITEM CARD
 function SquareItemCard({ item, cart, addToCart, removeFromCart, currentPrice, originalPrice, themePrimary, isFlash = false, flashDiscount = 0, widthClass = "w-full" }: any) {
   if (!item.isAvailable) return null;
 
   return (
-    <div className={`bg-white p-2 rounded-[1.25rem] flex flex-col gap-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] border border-slate-100 hover:border-slate-200 hover:shadow-lg overflow-hidden transition-all active:scale-[0.98] ${widthClass}`}>
+    <div className={`bg-white p-1.5 rounded-[1rem] flex flex-col gap-1 shadow-sm border border-slate-100 hover:border-emerald-200 hover:shadow-md overflow-hidden transition-all active:scale-[0.98] ios-card ${widthClass}`}>
       
-      {isFlash && flashDiscount > 0 ? (
-        <div className="absolute top-0 right-0 bg-gradient-to-l from-rose-500 to-orange-500 text-white text-[7px] md:text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-xl z-20 shadow-md animate-pulse flex items-center gap-1">
-           <Zap size={10} className="fill-white"/> {flashDiscount}% OFF
-        </div>
-      ) : item.promotionLabel && item.promotionLabel !== 'Combo Deal' ? (
-        <div className="absolute top-0 right-0 bg-gradient-to-l from-blue-600 to-indigo-600 text-white text-[6px] md:text-[8px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-xl z-20 shadow-md">{item.promotionLabel}</div>
-      ) : item.isHero && (
-        <div className="absolute top-0 right-0 bg-gradient-to-l from-amber-500 to-orange-500 text-white text-[6px] md:text-[8px] font-black uppercase tracking-widest px-2.5 py-1 rounded-bl-xl z-20 shadow-md flex items-center gap-1"><Star size={8} className="fill-white"/> Hero</div>
-      )}
-
-      <div className="w-full h-20 md:h-[100px] rounded-xl bg-slate-50 border border-slate-50 overflow-hidden shrink-0 relative">
+      <div className="w-full h-[72px] md:h-24 rounded-[10px] bg-slate-50 border border-slate-50 overflow-hidden shrink-0 relative ios-img-box">
         {item.imageUrl ? <img src={item.imageUrl} loading="lazy" className="w-full h-full object-cover" alt={item.name} /> : <div className="w-full h-full flex items-center justify-center text-xl opacity-10">🍽️</div>}
-        <div className="absolute top-1 left-1 bg-white/90 p-0.5 rounded shadow-sm backdrop-blur-sm">{item.isVeg ? <VegMark /> : <NonVegMark />}</div>
+        <div className="absolute top-1 left-1 bg-white p-[1.5px] rounded shadow-sm">{item.isVeg ? <VegMark /> : <NonVegMark />}</div>
+        
+        {isFlash && flashDiscount > 0 ? (
+          <div className="absolute top-0 right-0 bg-emerald-500 text-white text-[7px] font-black uppercase tracking-widest px-2 py-1 rounded-bl-lg z-20 shadow-md animate-pulse flex items-center gap-0.5">
+             <Zap size={8} className="fill-white"/> {flashDiscount}% OFF
+          </div>
+        ) : item.isHero && (
+          <div className="absolute top-0 right-0 bg-amber-500 text-white text-[6px] font-black uppercase tracking-widest px-2 py-1 rounded-bl-lg z-20 shadow-md flex items-center gap-0.5"><Star size={8} className="fill-white"/> Hero</div>
+        )}
       </div>
       
       <div className="flex-1 flex flex-col justify-between px-0.5">
-        <h3 className="font-black text-[11px] md:text-[13px] leading-tight line-clamp-2 text-slate-800 mt-1">{item.name}</h3>
+        <h3 className="font-black text-[11px] md:text-[12px] leading-tight line-clamp-2 text-slate-800 mt-0.5 ios-title">{item.name}</h3>
         
-        <div className="flex flex-col gap-2 mt-2 border-t border-slate-100/50 pt-2">
-          <div className="flex items-end gap-1.5">
-            <span className={`font-black text-[13px] md:text-[15px] leading-none ${isFlash ? 'text-rose-600' : 'text-slate-900'}`}>₹{currentPrice}</span>
-            {originalPrice && <span className="text-[9px] md:text-[10px] line-through font-black text-rose-400 leading-none mb-[1px]">₹{originalPrice}</span>}
+        <div className="flex flex-col gap-1.5 mt-1 border-t border-slate-100/50 pt-1.5">
+          <div className="flex items-center justify-between">
+             <div className="flex flex-col">
+               {originalPrice && <span className="text-[8px] line-through font-bold text-rose-400 leading-none mb-0.5">₹{originalPrice}</span>}
+               <span className={`font-black text-[13px] md:text-[14px] leading-none ios-price ${isFlash ? 'text-emerald-600' : 'text-slate-900'}`}>₹{currentPrice}</span>
+             </div>
+             <div className="w-[60px] md:w-[70px]">
+               <CartControls item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} themePrimary={themePrimary} isComboContext={false} />
+             </div>
           </div>
-          <div className="w-full"><CartControls item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} themePrimary={themePrimary} isComboContext={false} /></div>
         </div>
       </div>
     </div>
@@ -655,13 +732,13 @@ function CartControls({ item, cart, addToCart, removeFromCart, themePrimary, isC
   const cartKey = isComboContext ? `${item.id}_combo` : item.id;
   
   return safeCart[cartKey] ? (
-    <div className="flex items-center rounded-lg overflow-hidden h-[28px] md:h-[32px] w-full bg-slate-50 border border-slate-200 text-slate-700 shadow-inner">
-      <button onClick={() => removeFromCart(item.id, isComboContext)} className="flex-1 h-full flex items-center justify-center font-black text-sm hover:bg-slate-200 active:bg-slate-300 transition-colors">-</button>
-      <span className={`w-7 text-center font-black text-[11px] md:text-[12px] ${themePrimary}`}>{safeCart[cartKey].quantity}</span>
-      <button onClick={() => addToCart(item, isComboContext)} className="flex-1 h-full flex items-center justify-center font-black text-sm hover:bg-slate-200 active:bg-slate-300 transition-colors">+</button>
+    <div className="flex items-center rounded-md overflow-hidden h-[26px] md:h-[28px] w-full bg-white border border-emerald-500 text-emerald-700 shadow-sm ios-cart-btn">
+      <button onClick={() => removeFromCart(item.id, isComboContext)} className="flex-1 h-full flex items-center justify-center font-black text-sm active:bg-emerald-50 transition-colors">−</button>
+      <span className={`w-5 text-center font-black text-[10px] md:text-[11px] text-emerald-600`}>{safeCart[cartKey].quantity}</span>
+      <button onClick={() => addToCart(item, isComboContext)} className="flex-1 h-full flex items-center justify-center font-black text-sm active:bg-emerald-50 transition-colors">+</button>
     </div>
   ) : (
-    <button onClick={() => addToCart(item, isComboContext)} className="w-full h-[28px] md:h-[32px] font-black text-[10px] md:text-[11px] rounded-lg active:scale-95 transition-all uppercase tracking-widest bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-md hover:shadow-lg">
+    <button onClick={() => addToCart(item, isComboContext)} className="w-full h-[26px] md:h-[28px] font-black text-[9px] md:text-[10px] rounded-md active:scale-95 transition-all uppercase tracking-wider bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-sm hover:border-emerald-500 hover:bg-emerald-100 ios-cart-btn">
       ADD
     </button>
   );
