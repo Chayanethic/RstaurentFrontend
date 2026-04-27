@@ -141,51 +141,107 @@ export default function TableManager() {
     }
   };
 
-  // 6. STICKER GENERATOR
-  // 🚨 TS FIX: Typed 'tableNumber'
+  // 6. 🚨 GOD-LEVEL PREMIUM STICKER GENERATOR
   const downloadSticker = (tableNumber: string | number) => {
     const canvas = document.createElement("canvas");
     canvas.width = 800; 
-    canvas.height = 1100;
+    canvas.height = 1200; // Taller for more elegant proportion
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    ctx.fillStyle = "#ffffff";
+    // Helper function to draw smooth rounded rectangles
+    const roundRect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    };
+
+    // 1. Premium Dark Emerald Background Gradient
+    const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    grad.addColorStop(0, "#022c22"); // Ultra dark emerald
+    grad.addColorStop(1, "#064e3b"); // Rich dark emerald
+    ctx.fillStyle = grad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.strokeStyle = "#059669"; 
-    ctx.lineWidth = 24;
-    ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+    // 2. Subtle Outer Gold/White Frame
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
+    roundRect(ctx, 40, 40, canvas.width - 80, canvas.height - 80, 40);
+    ctx.stroke();
 
-    ctx.fillStyle = "#059669"; 
-    ctx.font = "900 60px system-ui, -apple-system, sans-serif";
+    // 3. Hotel Name Header
+    ctx.fillStyle = "#ffffff"; 
+    ctx.font = "900 55px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(hotelName.toUpperCase(), 400, 140);
+    ctx.fillText(hotelName.toUpperCase(), canvas.width / 2, 160);
 
-    ctx.fillStyle = "#64748b"; 
-    ctx.font = "800 30px system-ui, -apple-system, sans-serif";
-    ctx.letterSpacing = "3px";
-    ctx.fillText("SCAN TO ORDER & PAY", 400, 210);
+    // 4. "Scan to Order" Subtitle
+    ctx.fillStyle = "#34d399"; // Bright emerald accent
+    ctx.font = "800 28px system-ui, -apple-system, sans-serif";
+    if ('letterSpacing' in ctx) (ctx as any).letterSpacing = "6px";
+    ctx.fillText("SCAN TO ORDER & PAY", canvas.width / 2, 230);
+    if ('letterSpacing' in ctx) (ctx as any).letterSpacing = "0px";
 
+    // 5. White Floating QR Code Card with Deep 3D Shadow
+    ctx.shadowColor = "rgba(0,0,0,0.6)";
+    ctx.shadowBlur = 50;
+    ctx.shadowOffsetY = 20;
+    ctx.fillStyle = "#ffffff";
+    roundRect(ctx, 140, 310, 520, 600, 50); // Big white card
+    ctx.fill();
+
+    // Reset shadow for drawing the QR code and text cleanly
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+
+    // Draw the actual QR Code from the DOM
     const qrCanvas = document.getElementById(`qr-canvas-${tableNumber}`) as HTMLCanvasElement;
     if (qrCanvas) {
-      ctx.shadowColor = "rgba(0,0,0,0.1)";
-      ctx.shadowBlur = 30;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(150, 270, 500, 500);
-      ctx.shadowColor = "transparent"; 
-      ctx.drawImage(qrCanvas, 175, 295, 450, 450);
+      ctx.drawImage(qrCanvas, 175, 345, 450, 450);
     }
 
-    ctx.fillStyle = "#0f172a"; 
-    ctx.font = "900 110px system-ui, -apple-system, sans-serif";
-    ctx.fillText(`TABLE ${tableNumber}`, 400, 950);
+    // Instruction Text Inside the White Card
+    ctx.fillStyle = "#64748b"; 
+    ctx.font = "700 24px system-ui, -apple-system, sans-serif";
+    ctx.fillText("Point your phone camera here", canvas.width / 2, 850);
+
+    // 6. Vibrant Table Number Pill/Button at the Bottom
+    ctx.shadowColor = "rgba(16, 185, 129, 0.4)"; // Emerald glow
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 15;
+    ctx.fillStyle = "#10b981"; // Emerald-500
+    
+    const pillW = 460;
+    const pillH = 130;
+    const pillX = (canvas.width - pillW) / 2;
+    const pillY = 960;
+    roundRect(ctx, pillX, pillY, pillW, pillH, 65);
+    ctx.fill();
+
+    // Reset shadow
+    ctx.shadowColor = "transparent";
+
+    // Table Number Text
+    ctx.fillStyle = "#ffffff"; 
+    ctx.font = "900 65px system-ui, -apple-system, sans-serif";
+    ctx.fillText(`TABLE ${tableNumber}`, canvas.width / 2, 1048);
+
+    // Add a tiny footer
+    ctx.fillStyle = "rgba(255,255,255,0.4)";
+    ctx.font = "600 18px system-ui, -apple-system, sans-serif";
+    if ('letterSpacing' in ctx) (ctx as any).letterSpacing = "2px";
+    ctx.fillText("SECURE FAST CHECKOUT", canvas.width / 2, 1140);
 
     const link = document.createElement("a");
     link.download = `${hotelName.replace(/\s+/g, '-')}-Table-${tableNumber}.png`;
     link.href = canvas.toDataURL("image/png", 1.0); 
     link.click();
-    toast.success("Downloading Sticker!");
+    toast.success("Premium Sticker Downloaded! ✨");
   };
 
   if (isLoading) {
@@ -277,7 +333,8 @@ export default function TableManager() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
             {tables.map((table, index) => {
-              const tableUrl = `${window.location.origin}/${hotelId}?table=${table.number}`;
+              // URLs NOW INCLUDE THE CRYPTOGRAPHIC TOKEN!
+              const tableUrl = `${window.location.origin}/${hotelId}?table=${table.number}&token=${table.tableToken || table.id}`;
               
               return (
                 <div key={table.id} className="bg-white rounded-2xl shadow-sm border border-emerald-100 overflow-hidden group hover:shadow-lg hover:shadow-emerald-500/10 transition-all duration-300 flex flex-col hover:-translate-y-1 animate-slide-up" style={{ animationDelay: `${index * 0.05}s` }}>
@@ -329,7 +386,7 @@ export default function TableManager() {
                     <button 
                       onClick={() => {
                         navigator.clipboard.writeText(tableUrl);
-                        toast.success(`URL copied!`);
+                        toast.success(`Secure URL copied!`);
                       }}
                       className="mt-4 text-[9px] font-black text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-md hover:bg-emerald-100 transition-colors border border-emerald-100 active:scale-95"
                     >
