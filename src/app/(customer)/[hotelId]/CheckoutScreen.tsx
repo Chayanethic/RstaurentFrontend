@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import React, { useEffect } from "react";
 import { ArrowLeft, CheckCircle2, Camera, Ticket, Receipt, CreditCard, Banknote, MapPin, ShieldCheck, ChevronRight, Zap, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
 
@@ -8,7 +8,8 @@ const NonVegMark = () => <div className="w-3.5 h-3.5 border-[1.5px] border-rose-
 
 export default function CheckoutScreen({
   checkoutPhase, setCheckoutPhase, hotelInfo, tableNumber, marketing, couponInput, setCouponInput, appliedCoupon, setAppliedCoupon, handleApplyCoupon, 
-  cartArray, cartSubtotal, taxBreakdown, flashDiscountAmount, discountAmount, grandTotal, formatTime, paymentMethod, setPaymentMethod, processFinalOrder, isProcessingPayment, fileInputRef, handleSelfieCapture,
+  cartArray, cart, addToCart, removeFromCart, /* 🚨 ADDED CART PROPS */
+  cartSubtotal, taxBreakdown, flashDiscountAmount, discountAmount, grandTotal, formatTime, paymentMethod, setPaymentMethod, processFinalOrder, isProcessingPayment, fileInputRef, handleSelfieCapture,
   customerStats, customer
 }: any) {
 
@@ -19,6 +20,13 @@ export default function CheckoutScreen({
   // 🚨 FIX: Uses STREAK stats for the progress bar (resets to 0) instead of the ALL-TIME stat! (PRESERVED EXACTLY)
   const currentValue = isSpentBased ? (customerStats?.streakSpent || 0) : (customerStats?.streakVisits || 0);
   const isGoalMet = currentValue >= safeGoal && currentValue > 0;
+
+  // 🚨 DYNAMIC REDIRECT IF CART EMPTIED FROM CHECKOUT
+  useEffect(() => {
+    if (cartArray.length === 0 && checkoutPhase !== "SUCCESS") {
+      setCheckoutPhase("IDLE");
+    }
+  }, [cartArray.length, checkoutPhase, setCheckoutPhase]);
 
   // 🚨 RAZORPAY SCRIPT LOADER (PRESERVED EXACTLY)
   const loadRazorpayScript = () => {
@@ -106,10 +114,16 @@ export default function CheckoutScreen({
             Order Placed!
           </h1>
           
-          <div className="animate-[slideUpFade_0.5s_ease-out_0.3s_forwards] opacity-0 translate-y-4 mt-3">
+          <div className="animate-[slideUpFade_0.5s_ease-out_0.3s_forwards] opacity-0 translate-y-4 mt-3 flex flex-col items-center gap-2">
             <p className="text-emerald-700 font-black text-[10px] bg-emerald-50 px-5 py-2 rounded-lg border border-emerald-200 shadow-sm uppercase tracking-widest">
               Table {tableNumber} • Request sent to Kitchen
             </p>
+            {/* 🚨 ADDED "PAY AT COUNTER" INSTRUCTION FOR CASH PAYMENTS */}
+            {paymentMethod === "CASH" && (
+              <span className="text-[10px] font-black text-amber-700 bg-amber-100 px-4 py-1.5 rounded-lg border border-amber-300 uppercase tracking-widest shadow-sm">
+                Pay at counter for Bill
+              </span>
+            )}
           </div>
           
           {/* Restored Original Colorful Camera Card with Shine Effect */}
@@ -188,7 +202,7 @@ export default function CheckoutScreen({
         </div>
       )}
 
-      {/* 🚨 ZEPTO-STYLE COMPACT GLASS HEADER */}
+      {/* 🚨 ZEPTO-STYLE CLEAN HEADER */}
       <div className="p-3 md:p-4 bg-white/80 backdrop-blur-xl border-b border-white flex items-center justify-between relative shadow-sm shrink-0 w-full z-20">
         <button onClick={() => setCheckoutPhase("IDLE")} className="w-8 h-8 rounded-full bg-white border border-slate-100 shadow-sm flex items-center justify-center text-slate-800 font-black active:scale-95 transition-all"><ArrowLeft size={18}/></button>
         <div className="flex flex-col text-center">
@@ -198,10 +212,10 @@ export default function CheckoutScreen({
         <div className="w-8"></div>
       </div>
 
-      <div className="flex-1 overflow-y-auto w-full custom-scrollbar pb-[100px]">
+      <div className="flex-1 overflow-y-auto w-full custom-scrollbar pb-[120px]">
         <div className="max-w-xl mx-auto p-3 space-y-3">
           
-          {/* 🚨 SWIGGY-STYLE COMPACT TABLE INFO CARD */}
+          {/* 🚨 SWIGGY-STYLE TABLE INFO CARD */}
           <div className="bg-white/80 backdrop-blur-sm rounded-[1.25rem] shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-white p-4 flex justify-between items-center animate-slide-up">
              <div className="flex items-center gap-3">
                 <div className="w-10 h-10 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-600 border border-emerald-100"><MapPin size={18}/></div>
@@ -216,10 +230,10 @@ export default function CheckoutScreen({
              </div>
           </div>
 
-          {/* 🚨 VIP REWARD INTERCEPT */}
+          {/* 🚨 VIP REWARD INTERCEPT STYLING PRESERVED */}
           {marketing?.loyalty?.isActive && (
             <div className={`rounded-[1.25rem] shadow-sm border p-4 animate-slide-up flex flex-col gap-2.5 backdrop-blur-sm ${isGoalMet && !appliedCoupon ? 'bg-gradient-to-br from-emerald-50 to-teal-50 border-emerald-200' : 'bg-white/80 border-white'}`} style={{animationDelay: '0.05s'}}>
-               <h2 className={`text-[9px] font-black uppercase tracking-widest flex items-center gap-1.5 ${isGoalMet && !appliedCoupon ? 'text-emerald-800' : 'text-slate-500'}`}>
+               <h2 className={`text-[9px] font-black uppercase tracking-widest ml-1 flex items-center gap-1.5 ${isGoalMet && !appliedCoupon ? 'text-emerald-800' : 'text-slate-400'}`}>
                  {isGoalMet && !appliedCoupon ? <Sparkles size={12} className="text-emerald-500 animate-pulse"/> : <Ticket size={12} className="text-amber-500"/>} 
                  {isGoalMet && !appliedCoupon ? 'VIP Reward Unlocked!' : 'Apply VIP Offer'}
                </h2>
@@ -264,20 +278,35 @@ export default function CheckoutScreen({
             
             <div className="p-4 space-y-3.5">
               {cartArray.map((c: any) => (
-                <div key={c.isComboContext ? `${c.item.id}_combo` : c.item.id} className="flex justify-between items-start text-[11px] md:text-xs font-bold text-slate-700">
-                  <span className="flex items-start gap-2.5">
+                <div key={c.isComboContext ? `${c.item.id}_combo` : c.item.id} className="flex justify-between items-start text-[11px] md:text-xs font-bold text-slate-700 mb-1">
+                  <span className="flex items-start gap-2.5 flex-1">
                     <div className="mt-0.5">{c.item.isVeg ? <VegMark /> : <NonVegMark />}</div>
-                    <span className="leading-tight">
-                       {c.item.name} {c.isComboContext && <span className="ml-1 text-[7px] bg-purple-100 text-purple-700 px-1 py-[2px] rounded uppercase tracking-widest align-middle">Combo</span>}
-                       <div className="text-[9px] font-black text-slate-400 mt-0.5">₹{c.pricePaid} × {c.quantity}</div>
-                    </span>
+                    <div className="flex flex-col leading-tight">
+                       <span>{c.item.name} {c.isComboContext && <span className="ml-1 text-[7px] bg-purple-100 text-purple-700 px-1 py-[2px] rounded uppercase tracking-widest align-middle">Combo</span>}</span>
+                       
+                       {/* 🚨 ADDED EXTRACTED COMBO SUB-ITEMS INTO BILL SUMMARY */}
+                       {c.isComboContext && c.item.promotionText && (
+                         <span className="text-[9px] text-slate-400 font-bold mt-1 leading-snug">
+                           + {c.item.promotionText.replace("Includes: ", "")}
+                         </span>
+                       )}
+
+                       <div className="text-[9px] font-black text-slate-400 mt-1">₹{c.pricePaid} {c.isComboContext ? 'per combo' : 'each'}</div>
+                    </div>
                   </span>
-                  <span className="font-black text-slate-900">₹{c.pricePaid * c.quantity}</span>
+                  
+                  {/* 🚨 CART EDITING CONTROLS INSIDE CHECKOUT */}
+                  <div className="flex flex-col items-end gap-1.5">
+                    <span className="font-black text-slate-900">₹{c.pricePaid * c.quantity}</span>
+                    <div className="w-[70px]">
+                      <CartControls item={c.item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} themePrimary="text-emerald-600" isComboContext={c.isComboContext} />
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
 
-            {/* Premium Dashed Line Separator (Like a real receipt) */}
+            {/* Premium Dashed Line Separator */}
             <div className="w-full border-t border-dashed border-slate-200 my-0.5 relative">
                <div className="absolute -left-2.5 -top-2.5 w-5 h-5 bg-[#f4f4f5] rounded-full shadow-inner"></div>
                <div className="absolute -right-2.5 -top-2.5 w-5 h-5 bg-[#f4f4f5] rounded-full shadow-inner"></div>
@@ -303,7 +332,6 @@ export default function CheckoutScreen({
             
             <div className="p-4 flex justify-between items-center bg-white border-t border-slate-100">
               <span className="font-black text-slate-900 text-[11px] uppercase tracking-widest">To Pay</span>
-              {/* 🚨 HUGE PRICE HIGHLIGHT */}
               <span className="font-black text-emerald-600 text-2xl tracking-tight bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-100">₹{grandTotal}</span>
             </div>
           </div>
@@ -325,7 +353,6 @@ export default function CheckoutScreen({
         </div>
       </div>
 
-      {/* 🚨 ZEPTO-STYLE FIXED BOTTOM PAYMENT BAR */}
       <div className="absolute bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t border-slate-100 p-3 pb-safe z-50 shadow-[0_-5px_15px_rgba(0,0,0,0.03)]">
         <div className="max-w-xl mx-auto flex items-center gap-3">
           <div className="flex flex-col pl-1.5 w-[100px]">
@@ -334,8 +361,8 @@ export default function CheckoutScreen({
           </div>
           <button 
             onClick={handlePaymentAndOrder} 
-            disabled={isProcessingPayment} 
-            className="flex-1 bg-emerald-600 text-white font-black py-3.5 rounded-xl active:scale-[0.98] transition-transform shadow-[0_5px_15px_rgba(16,185,129,0.3)] flex justify-center items-center gap-2 text-[11px] tracking-widest uppercase"
+            disabled={isProcessingPayment || cartArray.length === 0} 
+            className="flex-1 bg-emerald-600 text-white font-black py-3.5 rounded-xl active:scale-[0.98] transition-transform shadow-[0_5px_15px_rgba(16,185,129,0.3)] flex justify-center items-center gap-2 text-[11px] tracking-widest uppercase disabled:opacity-50"
           >
             {isProcessingPayment ? "Processing..." : "Place Order"} <ChevronRight size={16}/>
           </button>
@@ -350,4 +377,18 @@ export default function CheckoutScreen({
       `}} />
     </div>
   );
+}
+
+// 🚨 ADDED CART CONTROLS TO CHECKOUT PAGE
+function CartControls({ item, cart, addToCart, removeFromCart, themePrimary, isComboContext = false }: any) {
+  const safeCart = cart || {};
+  const cartKey = isComboContext ? `${item.id}_combo` : item.id;
+  
+  return safeCart[cartKey] ? (
+    <div className="flex items-center rounded-md overflow-hidden h-[26px] w-full bg-white border border-emerald-500 text-emerald-700 shadow-sm">
+      <button onClick={() => removeFromCart(item.id, isComboContext)} className="flex-1 h-full flex items-center justify-center font-black text-sm active:bg-emerald-50 transition-colors">−</button>
+      <span className={`w-5 text-center font-black text-[10px] text-emerald-600`}>{safeCart[cartKey].quantity}</span>
+      <button onClick={() => addToCart(item, isComboContext)} className="flex-1 h-full flex items-center justify-center font-black text-sm active:bg-emerald-50 transition-colors">+</button>
+    </div>
+  ) : null;
 }

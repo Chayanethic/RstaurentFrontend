@@ -116,27 +116,22 @@ export default function CustomerApp() {
 
   useEffect(() => { setVisibleCount(12); }, [activeCategoryId, searchQuery, dietaryMode]);
 
-  // 🚨 SMART DEBOUNCE ENGINE (UPGRADED FOR SLOW TYPERS)
+  // 🚨 SMART DEBOUNCE ENGINE
   useEffect(() => {
     const query = searchQuery.trim();
 
-    // Rule 1: If empty, clear everything and do nothing
     if (!query) {
       setGlobalSearchResults([]);
       setIsSearching(false);
       return;
     }
 
-    // 🚨 Rule 2: THE MINIMUM CHARACTER RULE
-    // If they typed 1 or 2 letters, DO NOT hit the server. Just wait.
     if (query.length < 3) {
       return; 
     }
 
     setIsSearching(true);
     
-    // 🚨 Rule 3: THE "GRANDPA" TIMER
-    // Increased from 500ms to 800ms. Gives slow typers nearly a full second between keystrokes!
     const delayDebounceFn = setTimeout(async () => {
       try {
         const res = await fetch(`${BACKEND_URL}/api/menu/search?hotelId=${hotelId}&q=${encodeURIComponent(query)}`);
@@ -186,6 +181,15 @@ export default function CustomerApp() {
     setIsFetchingMore(false);
   };
 
+  // 🚨 NEW REFRESH ORDERS FUNCTION (Checks for Admin Cash Approvals)
+  const refreshOrders = async () => {
+    setIsFetchingMore(true);
+    setOrdersPage(1);
+    await fetchMyOrders(1);
+    setIsFetchingMore(false);
+    toast.success("Order status refreshed!");
+  };
+
   useEffect(() => { 
     if (customer?.id && hotelId) {
       setOrdersPage(1);
@@ -193,7 +197,7 @@ export default function CustomerApp() {
     }
   }, [customer?.id, hotelId]); 
 
-       const handleSendOTP = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSendOTP = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (phone.length < 10 || !name) {
       toast.error("Please enter a valid Name and Phone Number.");
@@ -212,33 +216,18 @@ export default function CustomerApp() {
       
       if (data.success) { 
         setAuthStep("OTP"); 
-        
-        // 🚨 SMART TOAST: Detects if Backend is in Test Mode or Production Mode!
         if (data.testOtp) {
-          // TEST MODE: Shows the OTP so you can easily type it in while testing
           toast.success(`TEST OTP: ${data.testOtp}`, {
             icon: '🛠️',
             duration: 8000,
-            style: {
-              borderRadius: '12px',
-              background: '#f59e0b', // Amber warning color
-              color: '#fff',
-              fontWeight: '900',
-              letterSpacing: '2px'
-            },
+            style: { borderRadius: '12px', background: '#f59e0b', color: '#fff', fontWeight: '900', letterSpacing: '2px' },
           });
         } else {
-          // PRODUCTION MODE: Hides the OTP, acts like a real app
           toast.success(`OTP successfully sent to +91 ${phone}`, {
             icon: '📱',
-            style: {
-              borderRadius: '10px',
-              background: '#333',
-              color: '#fff',
-            },
+            style: { borderRadius: '10px', background: '#333', color: '#fff' },
           });
         }
-        
       } else {
         toast.error(data.error || "Failed to send OTP. Please try again.");
       }
@@ -477,6 +466,9 @@ export default function CustomerApp() {
           customer={customer} hasMoreOrders={hasMoreOrders} loadMoreOrders={loadMoreOrders} isFetchingMore={isFetchingMore}
           appliedCoupon={appliedCoupon} setAppliedCoupon={setAppliedCoupon}
           globalSearchResults={globalSearchResults} isSearching={isSearching}
+          
+          /* 🚨 PASSED REFRESH ORDERS PROP TO MENUSCREEN */
+          refreshOrders={refreshOrders}
         />
       )}
 
@@ -484,6 +476,9 @@ export default function CustomerApp() {
         <CheckoutScreen 
           checkoutPhase={checkoutPhase} setCheckoutPhase={setCheckoutPhase} hotelInfo={hotelInfo} tableNumber={tableNumber} 
           marketing={marketing} couponInput={couponInput} setCouponInput={setCouponInput} appliedCoupon={appliedCoupon} setAppliedCoupon={setAppliedCoupon} handleApplyCoupon={handleApplyCoupon} 
+          
+          cart={cart} addToCart={addToCart} removeFromCart={removeFromCart}
+          
           cartArray={cartArray} cartSubtotal={cartSubtotal} taxBreakdown={taxBreakdown} flashDiscountAmount={flashDiscountAmount} discountAmount={discountAmount} grandTotal={grandTotal} formatTime={formatTime}
           paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} processFinalOrder={processFinalOrder} isProcessingPayment={isProcessingPayment} 
           fileInputRef={fileInputRef} handleSelfieCapture={handleSelfieCapture} 

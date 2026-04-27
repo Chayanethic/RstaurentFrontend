@@ -1,6 +1,6 @@
 "use client";
 import React, { useState } from "react";
-import { Search, ShoppingCart, User, X, Sparkles, Clock, ChevronDown, ChevronUp, Flame, ChevronRight, Megaphone, Zap, Gift, Star, Crown, Timer, Receipt, Plus, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Search, ShoppingCart, User, X, Sparkles, Clock, ChevronDown, ChevronUp, Flame, ChevronRight, Megaphone, Zap, Gift, Star, Crown, Timer, Receipt, Plus, ArrowRight, CheckCircle2, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 
 const VegMark = () => <div className="w-3 h-3 border-[1.5px] border-emerald-500 flex items-center justify-center p-[1px] rounded-[3px] bg-white shadow-sm shrink-0"><div className="w-full h-full bg-emerald-500 rounded-[1px]"></div></div>;
@@ -12,14 +12,12 @@ export default function MenuScreen({
   activeCategoryItems, visibleCount, setVisibleCount, expandedCategories, toggleCategoryExpand, cart, setCart, cartArray, totalItems, cartSubtotal, flashDiscountAmount,
   addToCart, removeFromCart, setCheckoutPhase, customerStats, pastOrders, getDisplayPrice, getOriginalCrossedOutPrice, themePrimary, themeBg, itemsCache,
   customer, hasMoreOrders, loadMoreOrders, isFetchingMore, appliedCoupon, setAppliedCoupon,
-  globalSearchResults, isSearching
+  globalSearchResults, isSearching, refreshOrders 
 }: any) {
 
-  // 🚨 UNIFIED SMOOTH MODAL ENGINE
   const [viewAllModal, setViewAllModal] = useState<{isOpen: boolean, title: string, items: any[], icon?: any}>({ isOpen: false, title: "", items: [] });
   const [modalVisibleCount, setModalVisibleCount] = useState(12);
 
-  // 🚨 OPTIMIZED SPECIALS FILTERING (Now respects Veg/Non-Veg)
   const allSpecials = [...(flashDealItems || []), ...(highlightedCampaigns || [])].filter((v, i, a) => a.findIndex(t => (t.id === v.id)) === i);
   const filteredSpecials = allSpecials.filter((item: any) => {
     if (!item || !item.isAvailable) return false;
@@ -49,10 +47,157 @@ export default function MenuScreen({
     return true;
   });
 
+  // 🚨 ADVANCED PROFESSIONAL PDF BILL GENERATOR (WITH GST & DISCOUNTS)
+  const handleDownloadBill = (order: any) => {
+    const billWindow = window.open('', '_blank');
+    if (!billWindow) {
+      toast.error("Please allow popups to download your bill.");
+      return;
+    }
+
+    // 1. Fetch exact tax rules from hotel info
+    let activeTaxes: any[] = [{ name: "GST", rate: "5" }];
+    if (hotelInfo) {
+      if (Array.isArray(hotelInfo.customTaxes) && hotelInfo.customTaxes.length > 0) activeTaxes = hotelInfo.customTaxes;
+      else if (typeof hotelInfo.customTaxes === 'string') {
+        try { const parsed = JSON.parse(hotelInfo.customTaxes); if (Array.isArray(parsed) && parsed.length > 0) activeTaxes = parsed; } catch(e) {}
+      } else if (hotelInfo.taxName) activeTaxes = [{ name: hotelInfo.taxName, rate: hotelInfo.taxPercentage?.toString() || "5" }];
+    }
+
+    // 2. Calculate Subtotal of items
+    const itemTotal = order.items?.reduce((sum: number, oi: any) => {
+        const isCombo = oi.menuItem?.promotionLabel === 'Combo Deal';
+        const price = oi.price || getDisplayPrice(oi.menuItem, isCombo);
+        return sum + (price * oi.quantity);
+    }, 0) || 0;
+
+    // 3. Generate HTML for Tax Rows
+    const taxRows = activeTaxes.map(tax => {
+        const amt = Math.round((itemTotal * parseFloat(tax.rate || "0")) / 100);
+        return `
+          <div class="sub-row">
+              <span>${tax.name} (${tax.rate}%)</span>
+              <span>Rs.${amt}</span>
+          </div>
+        `;
+    }).join('');
+
+    // 4. Calculate total taxes and discover if any discounts were applied
+    const totalTaxAmt = activeTaxes.reduce((sum, tax) => sum + Math.round((itemTotal * parseFloat(tax.rate || "0")) / 100), 0);
+    const diff = (itemTotal + totalTaxAmt) - order.totalAmount;
+    let discountRow = '';
+    if (diff > 0) {
+        discountRow = `
+          <div class="sub-row" style="color: #10b981; font-weight: bold;">
+              <span>Total Discount</span>
+              <span>-Rs.${diff}</span>
+          </div>
+        `;
+    }
+    
+    // 5. Build Professional HTML Receipt
+    const html = `
+      <html>
+      <head>
+          <title>Receipt - ${order.id}</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <style>
+              body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; padding: 20px; color: #333; max-width: 380px; margin: 0 auto; background: #fff; }
+              .header { text-align: center; padding-bottom: 15px; border-bottom: 2px dashed #ccc; }
+              .hotel-name { font-size: 22px; font-weight: 900; margin: 0 0 5px 0; color: #000; letter-spacing: 1px; text-transform: uppercase; }
+              .receipt-title { font-size: 11px; color: #888; letter-spacing: 2px; margin: 0; font-weight: bold; }
+              .table-badge { display: inline-block; background: #000; color: #fff; padding: 4px 12px; border-radius: 4px; font-weight: bold; font-size: 14px; margin-top: 10px; letter-spacing: 1px; }
+              .section { padding: 15px 0; border-bottom: 2px dashed #ccc; }
+              .row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
+              .row-title { color: #666; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+              .row-value { font-weight: 700; color: #000; }
+              .item-row { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; margin-top: 12px; color: #000; }
+              .item-addon { font-size: 11px; color: #666; padding-left: 15px; margin-top: 3px; font-weight: 500; }
+              .totals-wrapper { padding: 15px 0; border-bottom: 2px dashed #ccc; }
+              .sub-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; color: #555; }
+              .grand-total { display: flex; justify-content: space-between; font-size: 18px; font-weight: 900; margin-top: 12px; color: #000; }
+              .footer { text-align: center; padding-top: 20px; font-size: 13px; color: #666; font-weight: 500; }
+          </style>
+      </head>
+      <body>
+          <div class="header">
+              <h1 class="hotel-name">${hotelInfo?.name || 'RESTAURANT'}</h1>
+              <p class="receipt-title">TAX INVOICE</p>
+              ${tableNumber ? `<div class="table-badge">TABLE ${tableNumber}</div>` : ''}
+          </div>
+          
+          <div class="section">
+              <div class="row">
+                  <span class="row-title">Order ID</span>
+                  <span class="row-value">#${order.id?.substring(order.id.length - 8).toUpperCase() || order.id}</span>
+              </div>
+              <div class="row">
+                  <span class="row-title">Date</span>
+                  <span class="row-value">${new Date(order.createdAt).toLocaleString('en-IN', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'})}</span>
+              </div>
+              <div class="row">
+                  <span class="row-title">Customer</span>
+                  <span class="row-value">${customer?.name || 'Guest'}</span>
+              </div>
+              <div class="row">
+                  <span class="row-title">Payment</span>
+                  <span class="row-value">${order.paymentMethod === 'CASH' ? 'Cash on Delivery' : 'Online Pay'}</span>
+              </div>
+          </div>
+          
+          <div class="section">
+              ${order.items?.map((oi: any) => {
+                  const isCombo = oi.menuItem?.promotionLabel === 'Combo Deal';
+                  let comboAddons = '';
+                  if (isCombo && oi.menuItem?.promotionText) {
+                      const addons = oi.menuItem.promotionText.replace("Includes: ", "").split(" + ").map((s:string) => s.trim()).filter((s:string) => s && s.toLowerCase() !== oi.menuItem.name.toLowerCase());
+                      if (addons.length > 0) {
+                          comboAddons = addons.map((addon: string) => `<div class="item-addon">+ ${addon}</div>`).join('');
+                      }
+                  }
+                  const price = oi.price || getDisplayPrice(oi.menuItem, isCombo);
+                  return `
+                  <div>
+                      <div class="item-row">
+                          <span>${oi.quantity}x ${oi.menuItem?.name} ${isCombo ? '<span style="font-size:10px; color:#8b5cf6;">(Combo)</span>' : ''}</span>
+                          <span>Rs.${price * oi.quantity}</span>
+                      </div>
+                      ${comboAddons}
+                  </div>
+                  `;
+              }).join('')}
+          </div>
+          
+          <div class="totals-wrapper">
+              <div class="sub-row" style="font-weight: 700; color: #000;">
+                  <span>Subtotal</span>
+                  <span>Rs.${itemTotal}</span>
+              </div>
+              ${taxRows}
+              ${discountRow}
+              <div class="grand-total">
+                  <span>GRAND TOTAL</span>
+                  <span>Rs.${order.totalAmount}</span>
+              </div>
+          </div>
+          
+          <div class="footer">
+              <p style="margin:0 0 5px 0;">Thank you for dining with us!</p>
+              <p style="margin:0;">Please visit again.</p>
+          </div>
+          <script>
+              window.onload = () => { setTimeout(() => { window.print(); }, 500); }
+          </script>
+      </body>
+      </html>
+    `;
+    billWindow.document.write(html);
+    billWindow.document.close();
+  };
+
   return (
     <div className="flex flex-col flex-1 overflow-hidden w-full relative animate-fade-in z-10 bg-transparent">
       
-      {/* 🚨 HIGH-PERFORMANCE STATIC GRADIENT (Zero Scroll Lag) */}
       <div className="fixed inset-0 bg-[#f4f4f5] pointer-events-none -z-10">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(167,243,208,0.5),_transparent_40%)]"></div>
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(167,243,208,0.25),_transparent_30%)]"></div>
@@ -65,7 +210,6 @@ export default function MenuScreen({
         </div>
       )}
 
-      {/* 🚨 COMPACT HEADER */}
       <div className="bg-white/95 px-4 md:px-6 py-2.5 flex justify-between items-center z-20 shadow-sm shrink-0 w-full relative">
         <div className="flex flex-col">
           <div className="flex items-center gap-2">
@@ -97,7 +241,6 @@ export default function MenuScreen({
         {activeTab === "MENU" ? (
           <div className="flex flex-col flex-1 overflow-hidden w-full relative">
             
-            {/* 🚨 PREMIUM FILTER BAR */}
             <div className="flex items-center justify-between px-3 md:px-5 py-2.5 bg-white/90 border-b border-white shrink-0 shadow-sm z-20">
               <div className="flex gap-1.5">
                 <button onClick={() => setDietaryMode("ALL")} className={`px-3 py-1 rounded-[8px] text-[10px] font-black transition-all border shadow-sm ${dietaryMode === "ALL" ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-100 text-slate-500'}`}>All</button>
@@ -111,7 +254,6 @@ export default function MenuScreen({
               )}
             </div>
 
-            {/* 🚨 Hardware Accelerated Scrolling Container */}
             <div className="flex-1 overflow-y-auto custom-scrollbar pb-32 lg:pb-8 w-full bg-transparent transform-gpu">
               
               {isEntireMenuFlashDeal && !searchQuery && (
@@ -135,7 +277,6 @@ export default function MenuScreen({
                 </div>
               )}
 
-              {/* 🚨 ZEPTO STYLE SPECIALS */}
               {!searchQuery && filteredSpecials.length > 0 && (
                 <div className="pt-4 pb-3 mb-2">
                   <div className="flex justify-between items-center px-4 mb-3">
@@ -169,7 +310,6 @@ export default function MenuScreen({
 
               <div className="flex bg-transparent min-h-[500px]">
                 
-                {/* 🚨 SAFARI-OPTIMIZED TIGHTER SIDEBAR */}
                 {!searchQuery && (
                   <div className="w-[75px] lg:w-[240px] bg-white border-r border-slate-100 overflow-y-auto shrink-0 custom-scrollbar sticky top-0 z-10 py-2 shadow-sm transform-gpu ios-sidebar">
                     
@@ -236,7 +376,6 @@ export default function MenuScreen({
                       </div>
                     )
                   ) : (
-                    // 🚨 KEYED DIV FOR SILKY SMOOTH CATEGORY SWITCHING ANIMATION
                     <div key={activeCategoryId} className="w-full animate-tab-switch">
                       <h3 className="text-base md:text-lg font-black mb-3 px-1 tracking-tight text-slate-900">{activeCategoryData?.name}</h3>
                       {(() => {
@@ -252,7 +391,6 @@ export default function MenuScreen({
                                 <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} isFlash={flashDealItems?.some((f:any)=>f.id===item.id)} flashDiscount={marketing?.settings?.flashDealDiscount}/>
                               ))}
                               
-                              {/* 🚨 ZEPTO CATEGORY "SEE ALL" BOX */}
                               {hasMoreCategoryItems && (
                                 <button onClick={() => {
                                   setViewAllModal({ isOpen: true, title: activeCategoryData?.name || "Items", items: filteredActiveItems, icon: <Search size={16} className="text-emerald-500"/> });
@@ -296,7 +434,13 @@ export default function MenuScreen({
                 </div>
               )}
 
-              <h2 className="text-lg font-black text-slate-900 mb-4 flex items-center gap-2"><Receipt size={18}/> Past Orders</h2>
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-lg font-black text-slate-900 flex items-center gap-2"><Receipt size={18}/> Past Orders</h2>
+                <button onClick={refreshOrders} disabled={isFetchingMore} className="text-[9px] font-black text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 uppercase tracking-widest active:scale-95 transition-all shadow-sm flex items-center gap-1 disabled:opacity-50">
+                  <RefreshCw size={12} className={isFetchingMore ? "animate-spin" : ""}/> 
+                  {isFetchingMore ? "Updating..." : "Refresh Status"}
+                </button>
+              </div>
               
               {pastOrders.length === 0 ? (
                 <p className="text-xs text-slate-400 font-bold text-center py-8 border border-dashed border-slate-200 rounded-2xl bg-white/60">You have no past orders.</p>
@@ -307,48 +451,97 @@ export default function MenuScreen({
                       <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">{new Date(order.createdAt).toLocaleDateString('en-IN', {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'})}</span>
                       <span className="text-[8px] font-black uppercase bg-emerald-50 px-2 py-1 rounded text-emerald-600 border border-emerald-100">{order.status}</span>
                     </div>
+                    
                     <div className="space-y-1.5 mb-4">
-                      {order.items?.map((oi: any) => (
-                        <div key={oi.id} className="flex justify-between text-[11px] text-slate-800 font-bold">
-                          <span><span className="text-emerald-600 mr-2">{oi.quantity}x</span> {oi.menuItem?.name}</span>
-                          <span>₹{(oi.menuItem?.price || 0) * oi.quantity}</span>
-                        </div>
-                      ))}
+                      {order.items?.map((oi: any) => {
+                        const isCombo = oi.menuItem?.promotionLabel === 'Combo Deal';
+                        const price = oi.price || getDisplayPrice(oi.menuItem, isCombo);
+                        return (
+                          <div key={oi.id} className="flex justify-between text-[11px] text-slate-800 font-bold">
+                            <div className="flex flex-col">
+                              <span><span className="text-emerald-600 mr-2">{oi.quantity}x</span> {oi.menuItem?.name} {isCombo && <span className="ml-1 text-[7px] bg-purple-100 text-purple-700 px-1 py-[2px] rounded uppercase tracking-widest align-middle">Combo</span>}</span>
+                              {isCombo && oi.menuItem?.promotionText && (
+                                <span className="text-[9px] text-slate-400 font-bold ml-5 mt-0.5">+ {oi.menuItem.promotionText.replace("Includes: ", "")}</span>
+                              )}
+                            </div>
+                            <span>₹{price * oi.quantity}</span>
+                          </div>
+                        );
+                      })}
                     </div>
+                    
                     <div className="flex justify-between items-center pt-3 border-t border-slate-50">
                       <div className="flex flex-col">
                         <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest">Total Paid</span>
                         <span className="text-sm font-black text-slate-900">₹{order.totalAmount}</span>
                       </div>
-                      <button onClick={() => {
-                        if (typeof setCart === 'function') {
-                          const newCart = {...cart};
-                          if (order.items) {
-                            order.items.forEach((oi: any) => { 
-                              if(oi.menuItem?.isAvailable) {
-                                newCart[oi.menuItem.id] = { 
-                                  item: oi.menuItem, 
-                                  pricePaid: getDisplayPrice(oi.menuItem, false), 
-                                  quantity: (newCart[oi.menuItem.id]?.quantity || 0) + oi.quantity 
-                                }; 
+                      
+                      <div className="flex flex-col items-end gap-1.5">
+                        <div className="flex items-center gap-2">
+                          {(order.paymentStatus === 'COMPLETED' || order.status === 'COMPLETED') ? (
+                            <button onClick={() => handleDownloadBill(order)} className="text-[9px] font-black bg-white border border-emerald-200 text-emerald-600 px-3 py-1.5 rounded-lg uppercase tracking-widest active:scale-95 transition-all shadow-sm flex items-center gap-1 hover:bg-emerald-50">
+                              <Receipt size={10}/> Bill
+                            </button>
+                          ) : null}
+                          
+                          <button onClick={() => {
+                            let hasMissingCombos = false;
+                            let itemsAdded = false;
+                            
+                            if (typeof setCart === 'function') {
+                              const newCart = {...cart};
+                              if (order.items) {
+                                order.items.forEach((oi: any) => { 
+                                  if(oi.menuItem?.isAvailable) {
+                                    const isCombo = oi.menuItem?.promotionLabel === 'Combo Deal';
+                                    if (isCombo && !comboDeals.some((c:any) => c.id === oi.menuItem.id)) {
+                                       hasMissingCombos = true; return; 
+                                    }
+                                    itemsAdded = true;
+                                    const cartKey = isCombo ? `${oi.menuItem.id}_combo` : oi.menuItem.id;
+                                    newCart[cartKey] = { 
+                                      item: oi.menuItem, 
+                                      isComboContext: isCombo,
+                                      pricePaid: getDisplayPrice(oi.menuItem, isCombo), 
+                                      quantity: (newCart[cartKey]?.quantity || 0) + oi.quantity 
+                                    }; 
+                                  }
+                                });
                               }
-                            });
-                          }
-                          setCart(newCart); 
-                        } else {
-                           if (order.items) {
-                             order.items.forEach((oi: any) => {
-                               if(oi.menuItem?.isAvailable) {
-                                  for(let i=0; i<oi.quantity; i++) addToCart(oi.menuItem, false);
+                              setCart(newCart); 
+                            } else {
+                               if (order.items) {
+                                 order.items.forEach((oi: any) => {
+                                   if(oi.menuItem?.isAvailable) {
+                                      const isCombo = oi.menuItem?.promotionLabel === 'Combo Deal';
+                                      if (isCombo && !comboDeals.some((c:any) => c.id === oi.menuItem.id)) {
+                                         hasMissingCombos = true; return;
+                                      }
+                                      itemsAdded = true;
+                                      for(let i=0; i<oi.quantity; i++) addToCart(oi.menuItem, isCombo);
+                                   }
+                                 });
                                }
-                             });
-                           }
-                        }
-                        setActiveTab("MENU");
-                        toast.success("Items added to cart!");
-                      }} className="text-[9px] font-black bg-emerald-600 text-white px-4 py-2 rounded-lg uppercase tracking-widest active:scale-95 transition-all shadow-sm">
-                        Reorder
-                      </button>
+                            }
+                            
+                            if (hasMissingCombos) {
+                              toast.error("Some combos in this order are no longer active. Try a new deal!", { duration: 4000 });
+                            } else if (itemsAdded) {
+                              toast.success("Items added to cart!");
+                            } else {
+                              toast.error("No active items to reorder.");
+                            }
+                            setActiveTab("MENU");
+                          }} className="text-[9px] font-black bg-emerald-600 text-white px-4 py-1.5 rounded-lg uppercase tracking-widest active:scale-95 transition-all shadow-sm">
+                            Reorder
+                          </button>
+                        </div>
+                        {(order.paymentStatus !== 'COMPLETED' && order.status !== 'COMPLETED') && (
+                          <span className="text-[7px] font-black text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-100 uppercase tracking-widest">
+                            Pay at counter for Bill
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))
@@ -388,6 +581,10 @@ export default function MenuScreen({
                        {c.item.name}
                        {c.isComboContext && <span className="ml-1 text-[7px] bg-purple-100 text-purple-700 px-1 py-0.5 rounded uppercase tracking-widest">Combo</span>}
                     </p>
+                    {/* Sidebar Combo Addons */}
+                    {c.isComboContext && c.item.promotionText && (
+                       <p className="text-[8px] text-slate-400 font-bold mb-1 truncate">+ {c.item.promotionText.replace("Includes: ", "")}</p>
+                    )}
                     <p className="text-[10px] font-bold text-emerald-600">₹{c.pricePaid}</p>
                   </div>
                   <div className="w-[85px] shrink-0">
@@ -526,7 +723,7 @@ export default function MenuScreen({
         </div>
       )}
 
-      {/* 🚨 UNIFIED "VIEW ALL" MODAL ENGINE */}
+      {/* UNIFIED "VIEW ALL" MODAL ENGINE */}
       {viewAllModal.isOpen && (
         <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
           <div className="bg-white rounded-t-[2rem] sm:rounded-3xl shadow-2xl w-full max-w-3xl h-[85vh] sm:h-[80vh] overflow-hidden flex flex-col animate-slide-up relative">
@@ -557,7 +754,6 @@ export default function MenuScreen({
         </div>
       )}
 
-      {/* 🚨 SAFARI SHRINK HACKS & TAB ANIMATIONS */}
       <style dangerouslySetInnerHTML={{__html: `
         .custom-scrollbar::-webkit-scrollbar { display: none; } 
         .pb-safe { padding-bottom: env(safe-area-inset-bottom, 16px); }
@@ -570,7 +766,6 @@ export default function MenuScreen({
         }
         @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
-        /* 🚨 MAGIC SAFARI SHRINK CSS (Only affects iPhones, ignores Android) */
         @supports (-webkit-touch-callout: none) {
           .ios-card { padding: 0.3rem !important; border-radius: 0.75rem !important; }
           .ios-img-box { height: 64px !important; border-radius: 8px !important; }
@@ -590,7 +785,6 @@ export default function MenuScreen({
   );
 }
 
-// 🚨 COMBOS UI WITHOUT GLASSMORPHISM (HIGH PERFORMANCE)
 function ComboBundleCard({ item, itemsCache, allSpecials, cart, addToCart, removeFromCart, currentPrice, originalPrice }: any) {
   const addonNames = item.promotionText ? item.promotionText.replace("Includes: ", "").split(" + ").map((s:string) => s.trim()).filter((s:string) => s && s.toLowerCase() !== item.name.toLowerCase()) : [];
   const getAddonImg = (name: string) => {
@@ -649,7 +843,6 @@ function ComboBundleCard({ item, itemsCache, allSpecials, cart, addToCart, remov
   )
 }
 
-// 🚨 ZOMATO STYLE: HIGH-PERFORMANCE CARDS
 function ZomatoStyleItemCard({ item, cart, addToCart, removeFromCart, currentPrice, originalPrice, themePrimary, isFlash = false, flashDiscount = 0 }: any) {
   if (!item.isAvailable) return null;
 
@@ -678,7 +871,6 @@ function ZomatoStyleItemCard({ item, cart, addToCart, removeFromCart, currentPri
       
       <div className="pt-3.5 pb-1 flex flex-col items-center text-center px-0.5">
         <h3 className="font-black text-[11px] md:text-[12px] leading-tight line-clamp-2 text-slate-800 ios-title">{item.name}</h3>
-        {/* 🚨 HIGHLIGHTED PREMIUM PRICING */}
         <div className="flex items-end justify-center gap-1 mt-1 bg-emerald-50/50 px-1.5 py-[2px] rounded border border-emerald-50">
           <span className={`font-black text-[14px] md:text-[15px] leading-none ios-price ${isFlash ? 'text-emerald-600' : 'text-slate-900'}`}>₹{currentPrice}</span>
           {originalPrice && <span className="text-[9px] line-through font-bold text-rose-400 leading-none mb-[2px]">₹{originalPrice}</span>}
@@ -688,7 +880,6 @@ function ZomatoStyleItemCard({ item, cart, addToCart, removeFromCart, currentPri
   );
 }
 
-// 🚨 COMPACT MENU ITEM CARD
 function SquareItemCard({ item, cart, addToCart, removeFromCart, currentPrice, originalPrice, themePrimary, isFlash = false, flashDiscount = 0, widthClass = "w-full" }: any) {
   if (!item.isAvailable) return null;
 
