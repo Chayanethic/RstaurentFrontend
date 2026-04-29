@@ -3,9 +3,17 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
-import { TrendingUp, Download, Activity, Crown, Receipt, ArrowLeft, Filter, Zap, AlertTriangle, Package, RefreshCw, PieChart, List, DollarSign } from "lucide-react";
+import { TrendingUp, Download, Activity, Crown, Receipt, ArrowLeft, Filter, Zap, AlertTriangle, Package, RefreshCw, PieChart, List, DollarSign, MonitorSmartphone, Utensils, Truck } from "lucide-react";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
+
+// 🚨 THE FIX: Force React to calculate "Today" strictly in IST (+05:30)
+const getISTDate = (offsetDays = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  // 'en-CA' safely formats dates as YYYY-MM-DD which the HTML date picker requires
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+};
 
 const NativeBarChart = ({ data }: { data: any[] }) => {
   const maxVal = data.length > 0 ? Math.max(...data.map(d => Number(d.amount || 0))) : 1;
@@ -52,12 +60,10 @@ export default function RevenueDashboard() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   
-  // 🚨 Strict Date Logic (Prevents Future Dates)
-  const [todayStr] = useState(() => new Date().toISOString().split('T')[0]);
-  const [startDate, setStartDate] = useState(() => {
-    const d = new Date(); d.setDate(d.getDate() - 7); return d.toISOString().split('T')[0];
-  });
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
+  // 🚨 THE FIX: Variables are safely initialized in IST Timezone!
+  const [todayStr] = useState(() => getISTDate(0));
+  const [startDate, setStartDate] = useState(() => getISTDate(-7));
+  const [endDate, setEndDate] = useState(() => getISTDate(0));
   
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -173,7 +179,6 @@ export default function RevenueDashboard() {
           </div>
           
           <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
-            {/* 🚨 STRICT FILTER FORM: Blocks future dates */}
             <form onSubmit={(e) => { e.preventDefault(); if(hotelId) loadData(hotelId, startDate, endDate, 1, activeTab === "INSIGHTS", false); }} className="flex items-center bg-slate-50 p-1 rounded-xl shadow-inner border border-slate-200 w-full sm:w-auto">
               <div className="flex items-center px-3 gap-2 flex-1">
                 <Filter size={14} className="text-slate-400"/>
@@ -186,7 +191,6 @@ export default function RevenueDashboard() {
               </button>
             </form>
 
-            {/* 🚨 FIXED SYNC BUTTON: Now respects the active tab */}
             <button onClick={() => hotelId && loadData(hotelId, startDate, endDate, 1, activeTab === "INSIGHTS", true)} disabled={isRefreshing} className="flex items-center justify-center gap-2 bg-emerald-600 text-white px-4 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-emerald-700 transition-all shadow-sm shrink-0 w-full sm:w-auto">
               <RefreshCw size={14} className={isRefreshing ? "animate-spin text-emerald-200" : ""} /> Sync
             </button>
@@ -216,7 +220,7 @@ export default function RevenueDashboard() {
         {/* TAB 1: OVERVIEW */}
         {activeTab === "OVERVIEW" && (
           <div className="animate-fade-in pb-10">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
               <div className="bg-white p-5 rounded-2xl shadow-sm border border-emerald-100">
                 <p className="text-[9px] font-black text-emerald-600/70 uppercase tracking-widest mb-1.5">Today's Pulse</p>
                 <h2 className="text-2xl font-black text-emerald-950">₹{Number(stats?.todayRevenue || 0).toLocaleString('en-IN')}</h2>
@@ -235,6 +239,30 @@ export default function RevenueDashboard() {
                 <div className="relative z-10 w-full flex flex-col items-center justify-center">
                   {isAnalyzing ? <span className="animate-pulse text-xs font-black uppercase tracking-widest text-indigo-300">Mining Data...</span> : <><Zap size={24} className="text-indigo-400 mb-2"/><span className="text-[10px] font-black uppercase tracking-widest">Compute Profit</span></>}
                 </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+              <div className="bg-purple-50/50 p-4 rounded-2xl border border-purple-100 flex items-center justify-between shadow-sm">
+                <div>
+                  <p className="text-[9px] font-black text-purple-600/70 uppercase tracking-widest mb-0.5">Kiosk POS Sales</p>
+                  <h3 className="text-xl font-black text-purple-900">₹{Number(stats?.kioskRevenue || 0).toLocaleString('en-IN')}</h3>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center text-purple-600 border border-purple-200"><MonitorSmartphone size={16}/></div>
+              </div>
+              <div className="bg-emerald-50/50 p-4 rounded-2xl border border-emerald-100 flex items-center justify-between shadow-sm">
+                <div>
+                  <p className="text-[9px] font-black text-emerald-600/70 uppercase tracking-widest mb-0.5">Table Dine-In</p>
+                  <h3 className="text-xl font-black text-emerald-900">₹{Number(stats?.dineInRevenue || 0).toLocaleString('en-IN')}</h3>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 border border-emerald-200"><Utensils size={16}/></div>
+              </div>
+              <div className="bg-blue-50/50 p-4 rounded-2xl border border-blue-100 flex items-center justify-between shadow-sm">
+                <div>
+                  <p className="text-[9px] font-black text-blue-600/70 uppercase tracking-widest mb-0.5">Online Delivery</p>
+                  <h3 className="text-xl font-black text-blue-900">₹{Number(stats?.deliveryRevenue || 0).toLocaleString('en-IN')}</h3>
+                </div>
+                <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 border border-blue-200"><Truck size={16}/></div>
               </div>
             </div>
 
@@ -366,7 +394,7 @@ export default function RevenueDashboard() {
                           <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest mt-0.5">{new Date(tx.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p>
                         </td>
                         <td className="p-4">
-                          <p className="text-xs font-black text-emerald-900">{tx.orderType === 'DINE_IN' ? `Table ${tx.tableNumber || '?'}` : 'Delivery'}</p>
+                          <p className="text-xs font-black text-emerald-900">{tx.orderType === 'DINE_IN' ? `Table ${tx.tableNumber || '?'}` : (tx.orderType === 'KIOSK' ? 'Kiosk POS' : 'Delivery')}</p>
                           <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest mt-0.5">{tx.paymentMethod || 'UNKNOWN'}</p>
                         </td>
                         <td className="p-4">

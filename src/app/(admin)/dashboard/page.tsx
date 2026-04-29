@@ -228,6 +228,22 @@ export default function DashboardPage() {
             <div className="card-hover-border"></div>
           </Link>
 
+          {/* 🚨 THE NEW POS / KIOSK BRIDGE 🚨 */}
+          <Link 
+            href={hotelId ? `/kiosk/${hotelId}/` : "#"} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            prefetch={false}
+            className="dashboard-card group border-purple-200 hover:border-purple-400 bg-purple-50/30"
+          >
+            <div className="card-icon-wrapper" style={{ backgroundColor: '#f3e8ff', color: '#9333ea' }}>
+              <span className="text-2xl">🖥️</span>
+            </div>
+            <h2 className="card-title text-purple-900 group-hover:text-purple-700">POS / Kiosk Terminal</h2>
+            <p className="card-desc">Launch the secure, fullscreen counter POS system for walk-in orders and fast billing.</p>
+            <div className="card-hover-border" style={{ borderBottomColor: '#a855f7' }}></div>
+          </Link>
+
           {/* 🚨 THE MICROSERVICE BRIDGE: CLOUD DELIVERY HUB 🚨 */}
           {/* NOW ROUTES TO COMING SOON PAGE */}
           <Link 
@@ -357,8 +373,9 @@ export default function DashboardPage() {
         .grid > a:nth-child(5) { animation-delay: 0.25s; }
         .grid > a:nth-child(6) { animation-delay: 0.30s; }
         .grid > a:nth-child(7) { animation-delay: 0.35s; }
-        .grid > a:nth-child(8) { animation-delay: 0.40s; } /* Delivery Hub */
-        .grid > a:nth-child(9) { animation-delay: 0.45s; }
+        .grid > a:nth-child(8) { animation-delay: 0.40s; } /* POS KIOSK */
+        .grid > a:nth-child(9) { animation-delay: 0.45s; } /* Delivery Hub */
+        .grid > a:nth-child(10) { animation-delay: 0.50s; } /* Settings */
       `}} />
     </div>
   );
