@@ -7,41 +7,90 @@ import { TrendingUp, Download, Activity, Crown, Receipt, ArrowLeft, Filter, Zap,
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
 
-// 🚨 THE FIX: Force React to calculate "Today" strictly in IST (+05:30)
 const getISTDate = (offsetDays = 0) => {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
-  // 'en-CA' safely formats dates as YYYY-MM-DD which the HTML date picker requires
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 };
 
+// Pure String Formatter - Immune to browser timezone shifts
+const formatSafeDate = (dateStr: string) => {
+  if (!dateStr) return '--';
+  const rawDate = dateStr.includes('T') ? dateStr.split('T')[0] : dateStr.split(' ')[0];
+  const [year, month, day] = rawDate.split('-');
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${day} ${months[parseInt(month, 10) - 1]} ${year}`;
+};
+
+const formatSafeTime = (dateStr: string) => {
+  if (!dateStr) return '--';
+  const timePart = dateStr.includes('T') ? dateStr.split('T')[1] : dateStr.split(' ')[1];
+  if (!timePart) return '--';
+  const [h, m] = timePart.split(':');
+  let hrs = parseInt(h, 10);
+  const ampm = hrs >= 12 ? 'PM' : 'AM';
+  hrs = hrs % 12;
+  hrs = hrs ? hrs : 12;
+  return `${hrs.toString().padStart(2, '0')}:${m} ${ampm}`;
+};
+
+// EXCEL FIX: Uses strictly DD-MMM-YYYY so Excel never shrinks it to ####
+const formatCSVDate = (dateStr: string) => {
+  if (!dateStr) return '--';
+  const rawDate = dateStr.includes('T') ? dateStr.split('T')[0] : dateStr.split(' ')[0];
+  const [year, month, day] = rawDate.split('-');
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${day}-${months[parseInt(month, 10) - 1]}-${year}`; 
+};
+
+// 🚨 THE GRAPH UI FIX: Upgraded spacing, sticky Y-Axis, and perfectly centered tooltips
 const NativeBarChart = ({ data }: { data: any[] }) => {
   const maxVal = data.length > 0 ? Math.max(...data.map(d => Number(d.amount || 0))) : 1;
   const safeMax = maxVal < 1 ? 1 : maxVal;
 
   return (
-    <div className="relative w-full h-[240px] flex items-end justify-between pt-6 pb-6 px-2 mt-2">
-      <div className="absolute inset-0 flex flex-col justify-between pointer-events-none px-2 py-6">
-        <div className="border-t border-slate-100 w-full relative"><span className="text-[9px] font-black text-slate-300 absolute -top-2 right-0 bg-white pl-2">₹{safeMax.toLocaleString('en-IN')}</span></div>
-        <div className="border-t border-slate-100 w-full relative"><span className="text-[9px] font-black text-slate-300 absolute -top-2 right-0 bg-white pl-2">₹{Math.round(safeMax / 2).toLocaleString('en-IN')}</span></div>
-        <div className="border-t border-slate-200 w-full relative"><span className="text-[9px] font-black text-slate-300 absolute -top-2 right-0 bg-white pl-2">₹0</span></div>
+    <div className="relative w-full h-[260px] flex items-end justify-between pt-8 pb-8 mt-4 overflow-x-auto custom-scrollbar">
+      
+      {/* Background Lines */}
+      <div className="absolute inset-0 flex flex-col justify-between pointer-events-none py-8 min-w-full z-0">
+        <div className="border-t border-slate-100 w-full relative"></div>
+        <div className="border-t border-slate-100 w-full relative"></div>
+        <div className="border-t border-slate-200 w-full relative"></div>
       </div>
       
-      {data.map((d, i) => {
-        const heightPercent = Math.max((Number(d.amount || 0) / safeMax) * 100, 2);
-        return (
-          <div key={i} className="relative flex flex-col items-center group z-10 w-full px-1.5 h-full justify-end cursor-pointer">
-            <div className="absolute -top-10 opacity-0 group-hover:opacity-100 bg-slate-900 text-white text-[10px] font-black px-2.5 py-1.5 rounded-lg transition-opacity shadow-lg whitespace-nowrap pointer-events-none z-50">
-              ₹{Number(d.amount || 0).toLocaleString('en-IN')}
+      {/* Sticky Y-Axis Prices */}
+      <div className="sticky left-0 top-0 bottom-0 w-0 z-20 flex flex-col justify-between py-8 pointer-events-none overflow-visible">
+        <span className="text-[9px] font-black text-emerald-700 absolute -top-2 left-0 bg-emerald-50 px-1.5 py-0.5 rounded shadow-sm whitespace-nowrap">₹{safeMax.toLocaleString('en-IN')}</span>
+        <span className="text-[9px] font-black text-emerald-700/60 absolute top-1/2 -translate-y-1/2 left-0 bg-white/80 px-1 backdrop-blur-sm whitespace-nowrap">₹{Math.round(safeMax / 2).toLocaleString('en-IN')}</span>
+        <span className="text-[9px] font-black text-slate-400 absolute -bottom-2 left-0 bg-white px-1 whitespace-nowrap">₹0</span>
+      </div>
+      
+      {/* Bars Container */}
+      <div className="flex items-end justify-start w-full h-full min-w-max gap-3 sm:gap-4 z-10 pl-12 pr-4">
+        {data.map((d, i) => {
+          const heightPercent = Math.max((Number(d.amount || 0) / safeMax) * 100, 2);
+          return (
+            <div key={i} className="relative flex flex-col items-center group w-10 sm:w-14 h-full justify-end cursor-pointer shrink-0">
+              
+              {/* Centered Hover Tooltip */}
+              <div className="absolute -top-8 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 bg-slate-900 text-white text-[10px] font-black px-2.5 py-1 rounded-lg transition-all duration-200 shadow-xl whitespace-nowrap pointer-events-none z-[100] transform group-hover:-translate-y-1">
+                ₹{Number(d.amount || 0).toLocaleString('en-IN')}
+              </div>
+              
+              {/* Bar Column */}
+              <div 
+                className={`w-full bg-gradient-to-t rounded-t-lg transition-all duration-500 shadow-sm ${d.amount > 0 ? 'from-emerald-400 to-emerald-600 group-hover:from-emerald-300 group-hover:to-emerald-500' : 'from-slate-200 to-slate-300'}`} 
+                style={{ height: `${heightPercent}%` }}
+              ></div>
+              
+              {/* Date Text */}
+              <div className="absolute -bottom-6 text-[9px] font-bold text-slate-500 w-[200%] text-center left-1/2 -translate-x-1/2 whitespace-nowrap">
+                {d.date || '--'}
+              </div>
             </div>
-            <div 
-              className="w-full max-w-[32px] bg-gradient-to-t from-emerald-400 to-emerald-600 rounded-t-md transition-all duration-300 group-hover:from-emerald-300 group-hover:to-emerald-500 shadow-sm" 
-              style={{ height: `${heightPercent}%` }}
-            ></div>
-            <div className="absolute -bottom-6 text-[9px] font-black text-slate-400 truncate w-full text-center">{d.date || '--'}</div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 };
@@ -60,7 +109,6 @@ export default function RevenueDashboard() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   
-  // 🚨 THE FIX: Variables are safely initialized in IST Timezone!
   const [todayStr] = useState(() => getISTDate(0));
   const [startDate, setStartDate] = useState(() => getISTDate(-7));
   const [endDate, setEndDate] = useState(() => getISTDate(0));
@@ -100,7 +148,30 @@ export default function RevenueDashboard() {
         if (pageNum === 1) {
           setStats(data.stats || stats);
           setTopCustomers(data.topCustomers || []);
-          setChartData(data.chartData || []);
+          
+          // GRAPH ZERO-FILL ALGORITHM: Force 0 on days with no earnings
+          if (data.chartData) {
+             const startD = new Date(start + "T00:00:00");
+             const endD = new Date(end + "T00:00:00");
+             const filledChart = [];
+             let curr = new Date(startD);
+
+             while (curr <= endD) {
+                const isoDate = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(curr);
+                const found = data.chartData.find((d: any) => d.date === isoDate);
+                
+                const dayStr = curr.getDate().toString().padStart(2, '0');
+                const monthStr = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][curr.getMonth()];
+
+                filledChart.push({
+                   date: `${dayStr} ${monthStr}`,
+                   amount: found ? found.amount : 0
+                });
+                curr.setDate(curr.getDate() + 1);
+             }
+             setChartData(filledChart);
+          }
+
           if (!analyze) setTransactions(data.transactions || []);
         } else {
           setTransactions(prev => [...prev, ...(data.transactions || [])]);
@@ -109,9 +180,7 @@ export default function RevenueDashboard() {
         if (!analyze) setHasMore(data.hasMore || false);
         setPage(pageNum);
       }
-    } catch (error) {
-      console.error("Fetch error", error);
-    } finally {
+    } catch (error) {} finally {
       setIsLoading(false);
       setIsAnalyzing(false);
       setIsLoadingMore(false);
@@ -134,20 +203,44 @@ export default function RevenueDashboard() {
 
   const downloadReport = async () => {
     if (!hotelId) return;
+    
     const url = `${BACKEND_URL}/api/revenue?hotelId=${hotelId}&download=true&startDate=${startDate}&endDate=${endDate}`;
-    const res = await fetch(url);
-    const data = await res.json();
-    if (res.ok) {
-      let csvContent = "Date,Time,Type,Table Number,Total Amount\n";
-      (data.transactions || []).forEach((tx: any) => {
-        const d = new Date(tx.createdAt);
-        csvContent += `"${d.toLocaleDateString('en-IN')}","${d.toLocaleTimeString('en-IN')}","${tx.orderType}","${tx.tableNumber || 'N/A'}","${tx.totalAmount}"\n`;
-      });
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(blob);
-      link.download = `Revenue_${startDate}_to_${endDate}.csv`;
-      link.click();
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      
+      if (res.ok && data.transactions) {
+        let csvContent = "Date,Time,Order Type,Table Number,Payment Method,Status,Amount\n";
+        let totalAmount = 0;
+
+        data.transactions.forEach((tx: any) => {
+          // Excel-Safe Format (DD-MMM-YYYY)
+          const safeDate = formatCSVDate(tx.createdAt);
+          const safeTime = formatSafeTime(tx.createdAt);
+          const amount = Number(tx.totalAmount || 0);
+          totalAmount += amount;
+
+          const type = tx.orderType || 'UNKNOWN';
+          const table = tx.tableNumber ? `Table ${tx.tableNumber}` : 'N/A';
+          const method = tx.paymentMethod || 'UNKNOWN';
+          const status = tx.status || 'COMPLETED';
+
+          csvContent += `"${safeDate}","${safeTime}","${type}","${table}","${method}","${status}","${amount}"\n`;
+        });
+
+        // Bold Total Row at the bottom
+        csvContent += `\n"","","","","","TOTAL REVENUE:","Rs.${totalAmount}"\n`;
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `Revenue_${startDate}_to_${endDate}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    } catch (error) {
+      console.error("Download failed", error);
     }
   };
 
@@ -390,8 +483,8 @@ export default function RevenueDashboard() {
                     transactions.map((tx: any) => (
                       <tr key={tx.id} className="hover:bg-emerald-50/30 transition-colors">
                         <td className="p-4 pl-5 sm:pl-6">
-                          <p className="text-xs font-black text-emerald-950">{new Date(tx.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
-                          <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest mt-0.5">{new Date(tx.createdAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</p>
+                          <p className="text-xs font-black text-emerald-950">{formatSafeDate(tx.createdAt)}</p>
+                          <p className="text-[9px] font-bold text-emerald-600/60 uppercase tracking-widest mt-0.5">{formatSafeTime(tx.createdAt)}</p>
                         </td>
                         <td className="p-4">
                           <p className="text-xs font-black text-emerald-900">{tx.orderType === 'DINE_IN' ? `Table ${tx.tableNumber || '?'}` : (tx.orderType === 'KIOSK' ? 'Kiosk POS' : 'Delivery')}</p>

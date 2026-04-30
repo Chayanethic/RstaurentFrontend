@@ -12,7 +12,7 @@ export default function LiveOrdersDashboard() {
   const [orders, setOrders] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   
-  // 🚨 PREMIUM UI STATE: Tracks exactly which order is currently talking to the server
+  // Tracks exactly which order is currently talking to the server
   const [processingOrders, setProcessingOrders] = useState<Record<string, boolean>>({});
   
   const [audioEnabled, setAudioEnabled] = useState(false);
@@ -69,7 +69,6 @@ export default function LiveOrdersDashboard() {
   useEffect(() => {
     if (!hotelId) return;
 
-    // 🚨 TS FIX: Added ': any' to payload to satisfy strict TypeScript builds
     const handleRealtimePing = (payload: any) => {
       if (payload.table === 'Order' || payload.table === 'orders') {
         if (payload.eventType === 'INSERT' && audioEnabledRef.current) playBell();
@@ -80,7 +79,7 @@ export default function LiveOrdersDashboard() {
     const orderChannel = supabase
       .channel(`kitchen-sync-${hotelId}`)
       .on('postgres_changes', { event: '*', schema: 'public' }, handleRealtimePing)
-      .subscribe((status: any) => { // 🚨 TS FIX: Added ': any' to status
+      .subscribe((status: any) => { 
         if (status === 'SUBSCRIBED') console.log("✅ Kitchen Live Sync Connected!");
       });
 
@@ -89,22 +88,17 @@ export default function LiveOrdersDashboard() {
     };
   }, [hotelId]);
 
-  // 🚨 ADVANCED UI SYNC LOGIC FOR KITCHEN
   const updateOrderStatus = async (orderId: string, newStatus: string) => {
-    // 1. Instantly trigger the micro-animation on the card
     setProcessingOrders(prev => ({ ...prev, [orderId]: true }));
-    
     try {
       await fetch(`${BACKEND_URL}/api/orders/${orderId}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus })
       });
-      // 2. Fetch fresh data to confirm success
       await fetchLiveOrders(hotelId!); 
     } catch (error) {
       alert("Error updating order status.");
     } finally {
-      // 3. Remove the animation state
       setProcessingOrders(prev => ({ ...prev, [orderId]: false }));
     }
   };
@@ -122,9 +116,9 @@ export default function LiveOrdersDashboard() {
     </div>
   );
 
+  // 🚨 Filter out completed orders (Bypassed items are ALREADY removed by the backend!)
   const visibleOrders = orders.filter((o: any) => o.status !== "SERVED" && o.status !== "COMPLETED");
 
-  // Reusable Smooth SVG Spinner for Buttons
   const LoadingSpinner = () => (
     <svg className="animate-spin h-4 w-4 text-current inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
       <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
@@ -174,17 +168,14 @@ export default function LiveOrdersDashboard() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {visibleOrders.map((order: any) => { // 🚨 TS FIX: Added ': any' to order
+            {visibleOrders.map((order: any) => { 
               const isPreparing = order.status === "PREPARING";
               const isReady = order.status === "READY";
-              
-              // 🚨 PREMUIM ANIMATION: Check if THIS specific order is syncing
               const isProcessing = processingOrders[order.id];
               
               return (
                 <div 
                   key={order.id} 
-                  // Smooth transform effect when processing
                   className={`bg-white rounded-xl shadow-sm border flex flex-col overflow-hidden transition-all duration-300 ease-out origin-top ${
                     isPreparing ? 'border-l-8 border-blue-500 border-y-slate-200 border-r-slate-200' : 'border-l-8 border-emerald-500 border-y-slate-200 border-r-slate-200 opacity-90'
                   } ${isProcessing ? 'opacity-50 scale-[0.97] shadow-none pointer-events-none grayscale-[30%]' : ''}`}
@@ -192,7 +183,7 @@ export default function LiveOrdersDashboard() {
                   <div className="bg-slate-50 px-5 py-4 flex justify-between items-center border-b border-slate-200">
                     <div>
                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Order #{order.id.slice(-4).toUpperCase()}</p>
-                      <h2 className="text-2xl font-black text-slate-900">Table {order.tableNumber}</h2>
+                      <h2 className="text-2xl font-black text-slate-900">Table {order.tableNumber || "Kiosk"}</h2>
                     </div>
                     <span className={`px-3 py-1 rounded text-[10px] font-black uppercase tracking-widest shadow-sm border ${
                       isPreparing ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200 animate-pulse'
@@ -202,23 +193,50 @@ export default function LiveOrdersDashboard() {
                   </div>
                   
                   <div className="p-5 flex-1 flex flex-col bg-white">
-                    <ul className="space-y-3 flex-1 mb-4">
-                      {order.items?.map((orderItem: any) => (
-                        <li key={orderItem.id} className="flex justify-start items-start border-b border-slate-100 pb-3 last:border-0">
-                          <span className="text-xl font-black text-blue-600 mr-3 w-6">{orderItem.quantity}</span>
-                          <div className="flex flex-col">
-                            <span className="text-lg font-bold text-slate-800 leading-snug">
-                              {orderItem.menuItem.name}
-                            </span>
-                            {/* 🚨 COMBO FIX: Displays the sub-items for the chef! */}
-                            {orderItem.menuItem.promotionLabel === 'Combo Deal' && orderItem.menuItem.promotionText && (
-                              <span className="text-[10px] font-black text-purple-600 leading-tight mt-1 uppercase tracking-widest bg-purple-50 px-2 py-0.5 rounded border border-purple-100 inline-block">
-                                {orderItem.menuItem.promotionText}
+                    <ul className="space-y-4 flex-1 mb-4">
+                      {order.items?.map((orderItem: any) => {
+                        // 🚨 COMBO PARSING LOGIC
+                        let subItems: string[] = [];
+                        const promoLabel = orderItem.menuItem?.promotionLabel || "";
+                        const promoText = orderItem.menuItem?.promotionText || "";
+                        
+                        if (promoLabel === "Combo Deal" && promoText.toLowerCase().includes("includes")) {
+                           const rawList = promoText.replace(/includes:\s*/i, '');
+                           subItems = rawList.split('+').map((s: string) => s.trim()).filter(Boolean);
+                        }
+
+                        return (
+                          <li key={orderItem.id} className="flex justify-start items-start border-b border-slate-100 pb-4 last:border-0 last:pb-0">
+                            <span className="text-2xl font-black text-blue-600 mr-3 w-6">{orderItem.quantity}</span>
+                            <div className="flex flex-col w-full">
+                              <span className="text-lg font-bold text-slate-800 leading-snug">
+                                {orderItem.menuItem.name}
                               </span>
-                            )}
-                          </div>
-                        </li>
-                      ))}
+                              
+                              {/* Show checklist if it's a combo */}
+                              {subItems.length > 0 ? (
+                                <div className="mt-2 bg-indigo-50/50 border border-indigo-100 rounded-lg p-3 w-full">
+                                  <p className="text-[9px] font-black text-indigo-400 uppercase tracking-widest mb-1.5">Prepare Sub-Items:</p>
+                                  <ul className="flex flex-col gap-1.5">
+                                    {subItems.map((sub, idx) => (
+                                      <li key={idx} className="text-sm font-black text-indigo-900 flex items-center gap-2">
+                                        <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0 shadow-sm"></span> {sub}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              ) : (
+                                // Show normal promo text if it exists and isn't a combo
+                                promoText && promoLabel !== "Combo Deal" && (
+                                  <span className="text-[10px] font-black text-slate-400 leading-tight mt-1 inline-block w-max">
+                                    {promoText}
+                                  </span>
+                                )
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
                     </ul>
 
                     <div className="pt-4 border-t border-slate-100 flex justify-between items-end">
@@ -242,7 +260,6 @@ export default function LiveOrdersDashboard() {
                         <div className="flex-1 bg-emerald-50 text-emerald-700 py-3 rounded-lg text-[10px] font-bold text-center border border-emerald-200 flex items-center justify-center uppercase tracking-widest">
                           Waiting for Waiter
                         </div>
-                        {/* 🚨 SYNC FIX: Cook can force mark it as SENT/SERVED directly from kitchen */}
                         <button 
                           onClick={() => updateOrderStatus(order.id, "SERVED")}
                           className={`bg-slate-900 hover:bg-black text-white px-5 rounded-lg font-black shadow-sm transition-all text-[10px] uppercase tracking-widest flex justify-center items-center gap-1 ${isProcessing ? 'cursor-wait opacity-80' : 'active:scale-95'}`}
