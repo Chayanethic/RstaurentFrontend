@@ -71,7 +71,19 @@ export default function LiveOrdersDashboard() {
 
     const handleRealtimePing = (payload: any) => {
       if (payload.table === 'Order' || payload.table === 'orders') {
-        if (payload.eventType === 'INSERT' && audioEnabledRef.current) playBell();
+        // 🚨 PREVENT SPAM RINGS: Only play the bell if a NEW order arrives and it is NOT unconfirmed.
+        // Waiter approval will trigger an UPDATE event, not an INSERT event.
+        if (payload.eventType === 'INSERT' && audioEnabledRef.current) {
+           if (payload.new && payload.new.status !== 'UNCONFIRMED') {
+              playBell();
+           }
+        }
+        // If it's an UPDATE (e.g. Waiter approved it), play the bell!
+        if (payload.eventType === 'UPDATE' && audioEnabledRef.current) {
+           if (payload.new && payload.new.status === 'PREPARING' && payload.old && payload.old.status === 'UNCONFIRMED') {
+              playBell();
+           }
+        }
         fetchLiveOrders(hotelId);
       }
     };
@@ -116,8 +128,12 @@ export default function LiveOrdersDashboard() {
     </div>
   );
 
-  // 🚨 Filter out completed orders (Bypassed items are ALREADY removed by the backend!)
-  const visibleOrders = orders.filter((o: any) => o.status !== "SERVED" && o.status !== "COMPLETED");
+  // 🚨 THE ANTI-SCAM FIX: Completely hide UNCONFIRMED orders from the chef!
+  const visibleOrders = orders.filter((o: any) => 
+    o.status !== "SERVED" && 
+    o.status !== "COMPLETED" && 
+    o.status !== "UNCONFIRMED" 
+  );
 
   const LoadingSpinner = () => (
     <svg className="animate-spin h-4 w-4 text-current inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
