@@ -1,0 +1,639 @@
+"use client";
+
+import React, { useState, useEffect, useMemo } from "react";
+import { supabase } from "@/lib/supabase";
+import {X, Plus, Link as LinkIcon, Wand2, PackageOpen, Trash2, CheckCircle2, Search, ShoppingCart, Tag, Zap, ChevronDown, ChevronUp, Info, Percent, AlertTriangle, Loader2, ArrowRight, Lightbulb, TrendingUp } from "lucide-react";
+import toast from "react-hot-toast";
+
+const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
+
+type EngineType = "PAIRING" | "COLLECTION" | "CART_VALUE" | "SMART_BUNDLE";
+
+interface SelectedItem {
+  id: string;
+  name: string;
+  price: number;
+  tag?: string;      
+  quantity?: number; 
+  overridePrice?: number | string; 
+}
+
+export default function UpsellEnginePage() {
+  const [hotelId, setHotelId] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<EngineType>("COLLECTION");
+  const [campaigns, setCampaigns] = useState<any[]>([]);
+  
+  const [menuCategories, setMenuCategories] = useState<any[]>([]);
+  const [expandedCats, setExpandedCats] = useState<Record<string, boolean>>({});
+  
+  // Modal Form States
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [title, setTitle] = useState("");
+  const [cartThreshold, setCartThreshold] = useState("");
+  const [cartDiscountPercent, setCartDiscountPercent] = useState(""); 
+  const [discountedPrice, setDiscountedPrice] = useState(""); 
+  const [searchQuery, setSearchQuery] = useState("");
+  
+  const [triggerItem, setTriggerItem] = useState<SelectedItem | null>(null);
+  const [selectedItems, setSelectedItems] = useState<SelectedItem[]>([]);
+
+  // Custom Delete Modal States
+  const [deleteModal, setDeleteModal] = useState({ isOpen: false, id: "", title: "" });
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
+
+  useEffect(() => {
+    const initPage = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      const res = await fetch(`${BACKEND_URL}/api/setup-hotel`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: session.user.email })
+      });
+      const data = await res.json();
+      const hId = data.hotelId || (data.hotel && data.hotel.id);
+      
+      if (hId) {
+        setHotelId(hId);
+        await fetchCampaigns(hId);
+        await fetchCategoryMenu(hId); 
+      }
+      setIsLoading(false);
+    };
+    initPage();
+  }, []);
+
+  const fetchCampaigns = async (hId: string) => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/admin/upsells?hotelId=${hId}`);
+      if (res.ok) setCampaigns(await res.json());
+    } catch (e) {}
+  };
+
+  const fetchCategoryMenu = async (hId: string) => {
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/menu?hotelId=${hId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setMenuCategories(data);
+        if (data.length > 0) setExpandedCats({ [data[0].id]: true });
+      }
+    } catch (e) {}
+  };
+
+  // 🚨 HIGH-PERFORMANCE MENU LOOKUP (O(1) time complexity for rendering cards)
+  const itemMap = useMemo(() => {
+    const map = new Map<string, any>();
+    menuCategories.forEach(cat => {
+      cat.items?.forEach((i: any) => map.set(i.id, i));
+    });
+    return map;
+  }, [menuCategories]);
+
+  const toggleCategory = (catId: string) => {
+    setExpandedCats(prev => ({ ...prev, [catId]: !prev[catId] }));
+  };
+
+  const handleToggleItem = (item: any) => {
+    setSelectedItems(prev => {
+      const exists = prev.find(i => i.id === item.id);
+      if (exists) return prev.filter(i => i.id !== item.id);
+      return [...prev, { id: item.id, name: item.name, price: item.price, quantity: 1, tag: "", overridePrice: "" }];
+    });
+  };
+
+  const handleUpdateItemParams = (id: string, field: 'tag' | 'quantity' | 'overridePrice', value: any) => {
+    setSelectedItems(prev => prev.map(item => item.id === id ? { ...item, [field]: value } : item));
+  };
+
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (query.length < 3) {
+      setSearchResults([]);
+      return;
+    }
+    setIsSearching(true);
+    const delayDebounceFn = setTimeout(async () => {
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/menu/search?hotelId=${hotelId}&q=${encodeURIComponent(query)}`);
+        if (res.ok) setSearchResults(await res.json());
+      } catch (e) {} finally { setIsSearching(false); }
+    }, 600);
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchQuery, hotelId]);
+
+  const handleSaveCampaign = async () => {
+    if (selectedItems.length === 0) return toast.error("Please select at least one item from the menu.");
+    
+    let finalTitle = title.trim();
+    if (!finalTitle) {
+      if (activeTab === "PAIRING") finalTitle = "Perfect Match!";
+      else if (activeTab === "CART_VALUE") finalTitle = "Special Offer Unlocked!";
+      else return toast.error("A Title is required for Collections and Bundles.");
+    }
+
+    if (activeTab === "PAIRING" && !triggerItem) return toast.error("Please select a trigger item for this pairing.");
+    if (activeTab === "SMART_BUNDLE" && !discountedPrice) return toast.error("Please set a bundle override price.");
+    if (activeTab === "CART_VALUE" && !cartThreshold) return toast.error("Please set the Cart Value Threshold.");
+
+    setIsSaving(true);
+
+    let itemTags: Record<string, string> = {};
+    let bundleItems = selectedItems.map(i => ({ 
+      itemId: i.id, 
+      quantity: i.quantity || 1,
+      tag: i.tag || "",
+      overridePrice: i.overridePrice ? parseFloat(i.overridePrice.toString()) : null
+    }));
+    let offerIds = selectedItems.map(i => i.id);
+
+    if (activeTab === "COLLECTION") {
+      selectedItems.forEach(i => { if (i.tag) itemTags[i.id] = i.tag; });
+    }
+
+    const safeOfferIds = offerIds.length > 0 ? JSON.stringify(offerIds) : "[]";
+    const safeItemTags = Object.keys(itemTags).length > 0 ? JSON.stringify(itemTags) : "{}";
+    const safeBundleItems = bundleItems.length > 0 ? JSON.stringify(bundleItems) : "[]";
+
+    const payload = {
+      hotelId,
+      type: activeTab,
+      title: finalTitle,
+      triggerItemId: activeTab === "PAIRING" ? triggerItem?.id : null,
+      offerItemIds: safeOfferIds,
+      itemTags: safeItemTags,
+      cartThreshold: parseFloat(cartThreshold) || 0,
+      cartDiscountPercent: parseFloat(cartDiscountPercent) || 0, 
+      discountedPrice: parseFloat(discountedPrice) || 0, 
+      bundleItems: safeBundleItems, 
+      isActive: true
+    };
+
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/admin/upsells`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        toast.success("Rule Deployed Successfully! 🚀");
+        setIsModalOpen(false);
+        resetForm();
+        fetchCampaigns(hotelId!);
+      } else {
+        toast.error("Failed to save to database. Please try again.");
+      }
+    } catch (e) { toast.error("Network Error."); } finally { setIsSaving(false); }
+  };
+
+  const resetForm = () => {
+    setTitle(""); setTriggerItem(null); setSelectedItems([]); setSearchQuery(""); 
+    setCartThreshold(""); setDiscountedPrice(""); setCartDiscountPercent("");
+  };
+
+  const toggleStatus = async (id: string, currentStatus: boolean) => {
+    try {
+      await fetch(`${BACKEND_URL}/api/admin/upsells/${id}`, {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isActive: !currentStatus })
+      });
+      fetchCampaigns(hotelId!);
+      toast.success(currentStatus ? "Rule Paused" : "Rule Activated");
+    } catch (e) {}
+  };
+
+  const confirmDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await fetch(`${BACKEND_URL}/api/admin/upsells/${deleteModal.id}`, { method: "DELETE" });
+      fetchCampaigns(hotelId!);
+      toast.success("Rule Removed");
+      setDeleteModal({ isOpen: false, id: "", title: "" });
+    } catch (e) { toast.error("Failed to delete."); } finally { setIsDeleting(false); }
+  };
+
+  const actualBundleTotal = selectedItems.reduce((sum, item) => sum + (item.price * (item.quantity || 1)), 0);
+
+  const tabInfo = {
+    COLLECTION: { 
+      icon: PackageOpen, color: "text-purple-600", bg: "bg-purple-50", border: "border-purple-200", title: "Curated Collections", 
+      desc: "Group similar items together under a premium title (e.g., 'Navratri Special').",
+      profit: "Makes decision-making easier for customers, increasing conversion rates by 12%."
+    },
+    PAIRING: { 
+      icon: LinkIcon, color: "text-blue-600", bg: "bg-blue-50", border: "border-blue-200", title: "Smart Pairings", 
+      desc: "Trigger a popup when a specific item is added to the cart (e.g., Buy Biryani -> Suggest Raita).",
+      profit: "The ultimate 'Tinder for Food'. Boosts Average Order Value (AOV) by 15-20%."
+    },
+    CART_VALUE: { 
+      icon: ShoppingCart, color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-200", title: "Cart Drops", 
+      desc: "Unlock special discounts when a customer spends a certain amount (e.g., Spend ₹999 -> Get Coke for ₹5).",
+      profit: "Psychologically pushes customers to add 'just one more item' to unlock the deal."
+    },
+    SMART_BUNDLE: { 
+      icon: Zap, color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", title: "Smart Bundles", 
+      desc: "Sell in volume! Group items (e.g., 4x Biryani) and offer a bulk discount.",
+      profit: "Perfect for families and parties. Liquidates inventory faster while keeping margins high."
+    }
+  };
+
+  if (isLoading) return <div className="min-h-screen flex items-center justify-center font-black text-emerald-500 animate-pulse">Loading Growth Engine...</div>;
+
+  return (
+    <div className="min-h-screen bg-[#f8faf9] p-4 sm:p-6 md:p-10 relative overflow-hidden pb-32">
+      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-emerald-400/10 rounded-full blur-[120px] pointer-events-none"></div>
+
+      <div className="max-w-7xl mx-auto relative z-10">
+        
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 animate-slide-down">
+          <div>
+            <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+              <Wand2 size={28} className="text-emerald-500"/> Growth Engine
+            </h1>
+            <p className="text-slate-500 font-medium text-xs md:text-sm mt-1 max-w-xl">Deploy algorithmic upsells, bundles, and premium menu collections to boost your Average Order Value (AOV).</p>
+          </div>
+          <button onClick={() => { resetForm(); setIsModalOpen(true); }} className="bg-slate-900 hover:bg-slate-800 text-white px-6 py-3.5 rounded-xl font-black uppercase tracking-widest text-xs shadow-[0_10px_20px_rgba(0,0,0,0.1)] flex items-center justify-center gap-2 active:scale-95 transition-all shrink-0 w-full md:w-auto">
+            <Plus size={16}/> Create New Rule
+          </button>
+        </div>
+
+        {/* TAB SWITCHER */}
+        <div className="flex flex-wrap gap-2 mb-6 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm w-full md:w-fit overflow-x-auto custom-scrollbar animate-fade-in">
+          <button onClick={() => setActiveTab("COLLECTION")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "COLLECTION" ? 'bg-purple-100 text-purple-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><PackageOpen size={16}/> Collections</button>
+          <button onClick={() => setActiveTab("PAIRING")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "PAIRING" ? 'bg-blue-100 text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><LinkIcon size={16}/> Pairings</button>
+          <button onClick={() => setActiveTab("CART_VALUE")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "CART_VALUE" ? 'bg-emerald-100 text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><ShoppingCart size={16}/> Cart Drops</button>
+          <button onClick={() => setActiveTab("SMART_BUNDLE")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "SMART_BUNDLE" ? 'bg-amber-100 text-amber-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><Zap size={16}/> Bundles</button>
+        </div>
+
+        {/* 🚨 THE PROFIT PLAYBOOK (Educational Header) */}
+        <div className={`mb-8 p-5 rounded-[1.5rem] border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 animate-slide-up ${tabInfo[activeTab].bg} ${tabInfo[activeTab].border}`}>
+           <div className="flex items-start gap-4 flex-1">
+             <div className={`w-12 h-12 rounded-full flex items-center justify-center bg-white shadow-sm shrink-0 border ${tabInfo[activeTab].border}`}>
+               {React.createElement(tabInfo[activeTab].icon, { size: 24, className: tabInfo[activeTab].color.replace('text-', '') })}
+             </div>
+             <div>
+               <h3 className={`text-lg font-black ${tabInfo[activeTab].color}`}>{tabInfo[activeTab].title}</h3>
+               <p className={`text-xs font-bold ${tabInfo[activeTab].color} opacity-80 mt-1 leading-relaxed max-w-2xl`}>{tabInfo[activeTab].desc}</p>
+             </div>
+           </div>
+           <div className="bg-white/60 backdrop-blur-sm p-3 rounded-xl border border-white flex items-center gap-2 shrink-0 md:max-w-[250px]">
+             <TrendingUp size={20} className={`${tabInfo[activeTab].color} shrink-0`} />
+             <p className={`text-[10px] font-black uppercase tracking-widest ${tabInfo[activeTab].color} leading-snug`}>{tabInfo[activeTab].profit}</p>
+           </div>
+        </div>
+
+        {/* Campaign Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 animate-fade-in">
+          {campaigns.filter(c => c.type === activeTab).map((camp) => {
+            const parsedBundle = JSON.parse(camp.bundleItems || "[]");
+            const triggerItemName = itemMap.get(camp.triggerItemId)?.name || "Deleted Item";
+            
+            return (
+              <div key={camp.id} className="bg-white rounded-[2rem] p-6 shadow-sm border border-slate-200 hover:shadow-xl hover:border-emerald-200 transition-all relative overflow-hidden flex flex-col group">
+                <div className="flex justify-between items-start mb-4 relative z-10">
+                  <div className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border shadow-sm ${camp.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
+                    {camp.isActive ? '🟢 Active Live' : '⏸️ Paused'}
+                  </div>
+                  <button onClick={() => setDeleteModal({isOpen: true, id: camp.id, title: camp.title})} className="text-slate-300 hover:text-rose-500 hover:bg-rose-50 p-2 rounded-xl transition-colors"><Trash2 size={16}/></button>
+                </div>
+
+                <h3 className="text-xl font-black text-slate-900 leading-tight mb-4 relative z-10 pr-4">{camp.title}</h3>
+                
+                {/* 🚨 THE MINI-RECEIPT (Rich Rule Visualization) */}
+                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 mb-6 relative z-10 flex-1 shadow-inner">
+                  
+                  {/* Rule Header Logic */}
+                  {camp.type === "PAIRING" && (
+                    <div className="mb-3 pb-3 border-b border-slate-200">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-blue-500 flex items-center gap-1 mb-1"><ShoppingCart size={10}/> If Customer Adds:</span>
+                      <p className="text-sm font-black text-slate-800">{triggerItemName}</p>
+                    </div>
+                  )}
+
+                  {camp.type === "CART_VALUE" && (
+                    <div className="mb-3 pb-3 border-b border-slate-200">
+                      <span className="text-[9px] font-black uppercase tracking-widest text-emerald-600 flex items-center gap-1 mb-1"><Zap size={10}/> If Cart Reaches: <span className="text-emerald-700 text-sm">₹{camp.cartThreshold}</span></span>
+                      {camp.cartDiscountPercent > 0 && <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-1 rounded inline-block mt-1">Get {camp.cartDiscountPercent}% OFF Cart</span>}
+                    </div>
+                  )}
+
+                  {/* The Items Inside the Rule */}
+                  <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2 flex items-center gap-1">
+                    <PackageOpen size={10}/> {camp.type === "PAIRING" ? "Then Suggest:" : "Items in this Rule:"}
+                  </span>
+                  
+                  <div className="space-y-2 mt-2">
+                    {parsedBundle.map((b: any, idx: number) => {
+                      const itemData = itemMap.get(b.itemId);
+                      if (!itemData) return null;
+                      return (
+                        <div key={idx} className="flex justify-between items-center bg-white p-2 rounded-lg border border-slate-100 shadow-sm">
+                          <div className="flex flex-col flex-1 pr-2">
+                            <span className="text-xs font-black text-slate-700 leading-tight">
+                              {b.quantity > 1 && <span className="text-amber-500 mr-1">{b.quantity}x</span>}
+                              {itemData.name}
+                            </span>
+                            {b.tag && <span className="text-[8px] font-black text-purple-500 mt-0.5 bg-purple-50 w-fit px-1.5 rounded">{b.tag}</span>}
+                          </div>
+                          <div className="flex flex-col items-end shrink-0">
+                            {b.overridePrice ? (
+                              <>
+                                <span className="text-[8px] line-through text-slate-400 font-bold">₹{itemData.price}</span>
+                                <span className="text-xs font-black text-emerald-600">₹{b.overridePrice}</span>
+                              </>
+                            ) : (
+                              <span className="text-xs font-bold text-slate-500">₹{itemData.price}</span>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  {/* Bundle Total Override Display */}
+                  {camp.type === "SMART_BUNDLE" && (
+                    <div className="mt-4 pt-3 border-t border-amber-200 flex justify-between items-center bg-amber-50 p-2 rounded-xl">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-amber-800">Final Bundle Price</span>
+                      <span className="text-lg font-black text-amber-600">₹{camp.discountedPrice}</span>
+                    </div>
+                  )}
+                </div>
+
+                <button onClick={() => toggleStatus(camp.id, camp.isActive)} className={`w-full py-3.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 ${camp.isActive ? 'bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800' : 'bg-slate-900 text-white hover:bg-black shadow-[0_5px_15px_rgba(0,0,0,0.15)]'}`}>
+                  {camp.isActive ? 'Pause Rule' : <><Zap size={14}/> Activate Rule</>}
+                </button>
+              </div>
+            )
+          })}
+
+          {campaigns.filter(c => c.type === activeTab).length === 0 && (
+             <div className="col-span-full py-24 flex flex-col items-center text-center bg-white rounded-[2rem] border border-dashed border-slate-300 shadow-sm">
+                <div className={`w-20 h-20 rounded-full flex items-center justify-center mb-5 ${tabInfo[activeTab].bg} ${tabInfo[activeTab].color}`}>
+                  {React.createElement(tabInfo[activeTab].icon, { size: 32 })}
+                </div>
+                <h3 className="text-xl font-black text-slate-900">No {tabInfo[activeTab].title} Yet</h3>
+                <p className="text-sm font-medium text-slate-500 mt-2 max-w-sm leading-relaxed">Click "Create New Rule" above to build your first {tabInfo[activeTab].title.toLowerCase()} and watch your revenue grow.</p>
+             </div>
+          )}
+        </div>
+      </div>
+
+      {/* 🚨 PREMIUM DELETE CONFIRMATION MODAL 🚨 */}
+      {deleteModal.isOpen && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm animate-fade-in" onClick={() => !isDeleting && setDeleteModal({isOpen: false, id: "", title: ""})}></div>
+          <div className="bg-white rounded-[2rem] p-6 w-full max-w-sm relative z-10 animate-slide-up shadow-2xl flex flex-col items-center text-center">
+             <div className="w-16 h-16 bg-rose-50 rounded-full flex items-center justify-center mb-4 border border-rose-100">
+               <AlertTriangle size={28} className="text-rose-500"/>
+             </div>
+             <h3 className="text-xl font-black text-slate-900 mb-2">Delete Rule?</h3>
+             <p className="text-sm font-medium text-slate-500 mb-6">Are you sure you want to remove <span className="font-bold text-slate-800">"{deleteModal.title}"</span>? This will instantly remove it from the customer menu.</p>
+             
+             <div className="flex gap-3 w-full">
+               <button disabled={isDeleting} onClick={() => setDeleteModal({isOpen: false, id: "", title: ""})} className="flex-1 py-3.5 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-200 transition-colors disabled:opacity-50">Cancel</button>
+               <button disabled={isDeleting} onClick={confirmDelete} className="flex-1 py-3.5 bg-rose-500 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-rose-600 shadow-lg shadow-rose-500/30 transition-all disabled:opacity-50 flex justify-center items-center gap-2">
+                 {isDeleting ? <Loader2 size={16} className="animate-spin"/> : "Delete"}
+               </button>
+             </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🚨 ADVANCED CREATION MODAL 🚨 */}
+      {isModalOpen && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] flex flex-col lg:items-center lg:justify-center p-0 lg:p-4 animate-fade-in">
+          <div className="bg-white lg:rounded-[2rem] shadow-2xl w-full h-[100dvh] lg:h-auto lg:max-w-6xl lg:max-h-[90vh] flex flex-col overflow-hidden animate-slide-up">
+            
+            <div className="p-4 md:p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 shrink-0">
+              <h2 className="font-black text-lg md:text-xl text-slate-900 flex items-center gap-2">
+                {React.createElement(tabInfo[activeTab].icon, { size: 24, className: tabInfo[activeTab].color.replace('text-', '') })}
+                Create {tabInfo[activeTab].title}
+              </h2>
+              <button onClick={() => setIsModalOpen(false)} className="w-8 h-8 bg-white text-slate-400 rounded-full flex items-center justify-center hover:bg-slate-100 border border-slate-200 shadow-sm"><X size={16}/></button>
+            </div>
+
+            {/* MODAL BODY */}
+            <div className="flex-1 overflow-hidden flex flex-col-reverse lg:flex-row bg-white relative">
+              
+              {/* LEFT SIDE: Configuration */}
+              <div className="flex-1 overflow-y-auto custom-scrollbar p-4 md:p-6 space-y-5 lg:border-r border-slate-100 pb-32 lg:pb-6">
+                
+                <div className={`p-4 rounded-xl border flex items-start gap-3 ${tabInfo[activeTab].bg} ${tabInfo[activeTab].border}`}>
+                  <Lightbulb size={20} className={`${tabInfo[activeTab].color} shrink-0 mt-0.5`} />
+                  <p className={`text-[11px] font-bold ${tabInfo[activeTab].color} leading-relaxed`}><span className="font-black uppercase tracking-widest text-[9px] block mb-1">How it works</span>{tabInfo[activeTab].desc}</p>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">
+                    Customer Facing Title {(activeTab === 'PAIRING' || activeTab === 'CART_VALUE') && <span className="text-slate-300 font-normal lowercase">(Optional)</span>}
+                  </label>
+                  <input type="text" placeholder={activeTab === "COLLECTION" ? "e.g., Bengali Specials" : "e.g., Special Offer!"} value={title} onChange={(e) => setTitle(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-colors" />
+                </div>
+
+                {activeTab === "PAIRING" && (
+                  <div className="bg-blue-50/50 p-4 md:p-5 rounded-2xl border border-blue-100 shadow-sm">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-blue-800 mb-3">If Customer Adds (Trigger Item) ➔</label>
+                    {triggerItem ? (
+                      <div className="flex justify-between items-center bg-white p-3 md:p-4 rounded-xl border border-blue-200 shadow-sm">
+                        <span className="text-sm font-black text-slate-800">{triggerItem.name}</span>
+                        <button onClick={() => setTriggerItem(null)} className="text-[10px] font-black uppercase text-rose-500 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-100 active:scale-95">Change</button>
+                      </div>
+                    ) : (
+                      <div className="text-xs font-bold text-blue-500 bg-white p-5 rounded-xl border border-dashed border-blue-200 text-center flex flex-col items-center justify-center gap-2">
+                        <LinkIcon size={20} className="text-blue-300"/>
+                        Select exactly 1 Trigger Item from the menu on the right
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === "CART_VALUE" && (
+                  <div className="bg-emerald-50/30 p-4 md:p-5 rounded-2xl border border-emerald-100 space-y-4 shadow-sm">
+                    <div>
+                      <label className="block text-[10px] font-black uppercase tracking-widest text-emerald-800 mb-1.5 flex items-center gap-1">
+                        <ShoppingCart size={12}/> Cart Threshold Limit (₹)
+                      </label>
+                      <input type="number" placeholder="e.g., 999" value={cartThreshold} onChange={(e) => setCartThreshold(e.target.value)} className="w-full bg-white border border-emerald-200 rounded-xl px-4 py-3.5 text-sm font-black text-emerald-900 shadow-sm focus:outline-none focus:border-emerald-500" />
+                    </div>
+                    
+                    <div className="pt-3 border-t border-emerald-100">
+                      <label className="block text-[10px] font-black uppercase tracking-widest text-emerald-800 mb-1.5 flex items-center gap-1">
+                        <Percent size={12}/> Total Cart Discount % (Optional)
+                      </label>
+                      <input type="number" placeholder="e.g., 5 for 5% off" value={cartDiscountPercent} onChange={(e) => setCartDiscountPercent(e.target.value)} className="w-full bg-white border border-emerald-200 rounded-xl px-4 py-3.5 text-sm font-black text-emerald-900 shadow-sm focus:outline-none focus:border-emerald-500" />
+                      <p className="text-[9px] font-bold text-slate-400 mt-2 leading-relaxed">You can offer a total cart % discount, OR drop specific item prices below, OR BOTH!</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Selected Items Configurator */}
+                <div className="bg-slate-50 p-4 md:p-5 rounded-2xl border border-slate-100 shadow-inner">
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-3 border-b border-slate-200 pb-2">
+                    {activeTab === "PAIRING" ? "Then Suggest These Items (Upsells)" : "Selected Items Configuration"}
+                  </label>
+                  
+                  {selectedItems.length === 0 ? (
+                    <div className="py-8 flex flex-col items-center justify-center text-slate-400">
+                       <PackageOpen size={28} className="mb-2 opacity-30"/>
+                       <p className="text-xs font-bold text-center">Select items from the menu <br/><span className="hidden lg:inline">on the right</span><span className="lg:hidden">above</span> to configure them.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {selectedItems.map((item) => (
+                        <div key={item.id} className="bg-white p-3 md:p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col gap-3">
+                          <div className="flex justify-between items-center">
+                            <span className="text-xs font-black text-slate-800 pr-2">{item.name}</span>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="text-[10px] font-bold text-slate-400 bg-slate-50 px-2 py-1 rounded">Base: ₹{item.price}</span>
+                              <button onClick={() => handleToggleItem(item)} className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-full transition-colors"><X size={14}/></button>
+                            </div>
+                          </div>
+                          
+                          <div className="flex flex-wrap gap-2">
+                            {activeTab === "COLLECTION" && (
+                              <>
+                                <div className="flex items-center gap-2 flex-1 min-w-[130px]">
+                                  <Tag size={12} className="text-slate-400"/>
+                                  <input type="text" placeholder="Tag (e.g., Best Seller)" value={item.tag} onChange={(e) => handleUpdateItemParams(item.id, 'tag', e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-purple-400 focus:bg-white" />
+                                </div>
+                                <div className="flex items-center gap-2 w-[140px]">
+                                  <span className="text-[10px] font-black uppercase text-slate-400">Override: ₹</span>
+                                  <input type="number" placeholder={item.price.toString()} value={item.overridePrice || ""} onChange={(e) => handleUpdateItemParams(item.id, 'overridePrice', e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 text-xs font-black text-slate-700 outline-none focus:border-purple-400 focus:bg-white" />
+                                </div>
+                              </>
+                            )}
+
+                            {activeTab === "CART_VALUE" && (
+                              <div className="flex items-center gap-2 w-full bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-100">
+                                <Zap size={14} className="text-emerald-500"/>
+                                <span className="text-[10px] font-black uppercase text-emerald-800">Drop Price To: ₹</span>
+                                <input type="number" placeholder={item.price.toString()} value={item.overridePrice || ""} onChange={(e) => handleUpdateItemParams(item.id, 'overridePrice', e.target.value)} className="flex-1 bg-white border border-emerald-200 rounded-md px-3 py-1.5 text-sm font-black text-emerald-700 outline-none focus:border-emerald-500 shadow-sm" />
+                              </div>
+                            )}
+
+                            {activeTab === "SMART_BUNDLE" && (
+                              <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 w-fit">
+                                <span className="text-[10px] font-black uppercase text-slate-500">Qty:</span>
+                                <input type="number" min="1" value={item.quantity} onChange={(e) => handleUpdateItemParams(item.id, 'quantity', parseInt(e.target.value)||1)} className="w-12 bg-white border border-slate-200 rounded text-sm font-black text-center text-slate-800 outline-none focus:border-amber-400" />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+
+                      {activeTab === "SMART_BUNDLE" && (
+                        <div className="mt-5 pt-4 border-t border-slate-200">
+                          <div className="flex justify-between items-center text-sm font-black text-slate-500 mb-3 px-1">
+                            <span>Actual Total Price:</span> <span className="line-through decoration-rose-500 decoration-2">₹{actualBundleTotal}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-amber-50 to-orange-50 p-4 rounded-xl border border-amber-200 shadow-sm">
+                            <span className="text-[11px] font-black uppercase text-amber-900 tracking-widest">Set Override Bundle Price:</span>
+                            <div className="flex items-center gap-1">
+                              <span className="font-black text-xl text-amber-700">₹</span>
+                              <input type="number" placeholder="1000" value={discountedPrice} onChange={(e) => setDiscountedPrice(e.target.value)} className="w-28 bg-white border-2 border-amber-300 rounded-xl px-3 py-2 text-lg font-black text-amber-900 outline-none focus:border-amber-500 text-center shadow-inner" />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* RIGHT SIDE: Category-Wise Menu Browser */}
+              <div className="w-full lg:w-[400px] shrink-0 bg-slate-50 flex flex-col overflow-hidden border-b lg:border-b-0 lg:border-l border-slate-200 h-[45vh] lg:h-auto shadow-inner">
+                <div className="p-4 border-b border-slate-200 bg-white shadow-sm z-10">
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Select Items from Menu</label>
+                  <div className="relative">
+                    <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"/>
+                    <input type="text" placeholder="Search menu..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 pl-10 pr-4 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-all shadow-inner" />
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2.5 relative">
+                  {menuCategories.length === 0 ? (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
+                      <Loader2 size={24} className="animate-spin mb-2 text-emerald-500"/>
+                      <p className="text-xs font-bold">Loading Menu...</p>
+                    </div>
+                  ) : (
+                    menuCategories.map((cat) => {
+                      const catItems = cat.items || [];
+                      const filteredItems = searchQuery ? catItems.filter((i:any) => i.name.toLowerCase().includes(searchQuery.toLowerCase())) : catItems;
+                      
+                      if (filteredItems.length === 0) return null;
+
+                      const isExpanded = expandedCats[cat.id] || searchQuery.length > 0;
+
+                      return (
+                        <div key={cat.id} className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                          <button onClick={() => toggleCategory(cat.id)} className="w-full px-4 py-3.5 flex justify-between items-center bg-slate-50 hover:bg-slate-100 transition-colors border-b border-slate-100">
+                            <span className="text-xs font-black text-slate-800 uppercase tracking-widest">{cat.name} <span className="text-slate-400 ml-1">({filteredItems.length})</span></span>
+                            {isExpanded ? <ChevronUp size={16} className="text-slate-400"/> : <ChevronDown size={16} className="text-slate-400"/>}
+                          </button>
+                          
+                          {isExpanded && (
+                            <div className="p-2 space-y-1.5 bg-white max-h-[350px] overflow-y-auto custom-scrollbar">
+                              {filteredItems.map((item: any) => {
+                                const isSelected = selectedItems.some(i => i.id === item.id);
+                                const isTrigger = triggerItem?.id === item.id;
+                                
+                                return (
+                                  <div key={item.id} className={`p-3 rounded-xl border flex flex-col cursor-pointer transition-all ${isSelected ? 'bg-emerald-50 border-emerald-400 shadow-sm' : isTrigger ? 'bg-blue-50 border-blue-400 shadow-sm' : 'bg-white border-slate-100 hover:border-slate-300'}`}>
+                                    <div className="flex items-center justify-between gap-3">
+                                      <div className="flex flex-col flex-1 min-w-0">
+                                        <span className="text-[11px] md:text-xs font-black text-slate-800 leading-tight truncate">{item.name}</span>
+                                        <span className="text-[10px] font-bold text-slate-500 mt-0.5">₹{item.price}</span>
+                                      </div>
+                                      
+                                      {activeTab === "PAIRING" && !triggerItem && !isSelected ? (
+                                        <div className="flex flex-col gap-1.5 shrink-0">
+                                          <button onClick={(e) => { e.stopPropagation(); setTriggerItem({id: item.id, name: item.name, price: item.price}); }} className="text-[9px] font-black uppercase bg-blue-100 text-blue-700 px-3 py-1.5 rounded-lg border border-blue-200 hover:bg-blue-200 active:scale-95 transition-transform">Set Trigger</button>
+                                          <button onClick={() => handleToggleItem(item)} className="text-[9px] font-black uppercase bg-slate-100 text-slate-600 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-emerald-100 hover:text-emerald-700 hover:border-emerald-200 active:scale-95 transition-transform">Add Offer</button>
+                                        </div>
+                                      ) : (
+                                        <button onClick={() => handleToggleItem(item)} className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center border-2 transition-all active:scale-90 ${isSelected ? 'bg-emerald-500 border-emerald-500 text-white shadow-md' : 'bg-slate-50 border-slate-200 text-slate-300 hover:border-emerald-500 hover:text-emerald-500'}`}>
+                                          <CheckCircle2 size={16}/>
+                                        </button>
+                                      )}
+                                    </div>
+                                    {isTrigger && <span className="text-[9px] font-black uppercase text-blue-600 bg-blue-100 px-2.5 py-1 rounded w-fit mt-2 border border-blue-200">Trigger Item</span>}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 md:p-6 border-t border-slate-100 bg-white shrink-0 flex flex-col-reverse md:flex-row justify-end gap-3 z-20 shadow-[0_-5px_20px_rgba(0,0,0,0.05)] absolute md:relative bottom-0 left-0 right-0">
+              <button disabled={isSaving} onClick={() => setIsModalOpen(false)} className="w-full md:w-auto px-6 py-3.5 md:py-3 rounded-xl text-xs font-black uppercase tracking-widest text-slate-500 bg-slate-100 hover:bg-slate-200 transition-colors disabled:opacity-50">Cancel</button>
+              <button disabled={isSaving} onClick={handleSaveCampaign} className="w-full md:w-auto px-8 py-3.5 md:py-3 rounded-xl text-xs font-black uppercase tracking-widest text-white bg-emerald-600 hover:bg-emerald-700 shadow-lg shadow-emerald-500/30 active:scale-95 transition-all disabled:opacity-50 flex justify-center items-center gap-2">
+                {isSaving ? <Loader2 size={16} className="animate-spin"/> : "Deploy Engine Rule"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <style dangerouslySetInnerHTML={{__html: `
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; } 
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; } 
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .animate-slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .animate-slide-down { animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .animate-fade-in { animation: fadeIn 0.2s ease-in-out forwards; }
+        @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+      `}} />
+    </div>
+  );
+}
