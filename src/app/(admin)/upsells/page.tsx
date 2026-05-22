@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
-import {X, Plus, Link as LinkIcon, Wand2, PackageOpen, Trash2, CheckCircle2, Search, ShoppingCart, Tag, Zap, ChevronDown, ChevronUp, Info, Percent, AlertTriangle, Loader2, ArrowRight, Lightbulb, TrendingUp } from "lucide-react";
+import { X, Plus, Link as LinkIcon, Wand2, PackageOpen, Trash2, CheckCircle2, Search, ShoppingCart, Tag, Zap, ChevronDown, ChevronUp, Info, Percent, AlertTriangle, Loader2, ArrowRight, Lightbulb, TrendingUp, Image as ImageIcon } from "lucide-react";
 import toast from "react-hot-toast";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
@@ -31,6 +31,7 @@ export default function UpsellEnginePage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [title, setTitle] = useState("");
+  const [imageUrl, setImageUrl] = useState(""); // 🚨 NEW THUMBNAIL STATE
   const [cartThreshold, setCartThreshold] = useState("");
   const [cartDiscountPercent, setCartDiscountPercent] = useState(""); 
   const [discountedPrice, setDiscountedPrice] = useState(""); 
@@ -164,6 +165,7 @@ export default function UpsellEnginePage() {
       hotelId,
       type: activeTab,
       title: finalTitle,
+      imageUrl: (activeTab === "COLLECTION" || activeTab === "SMART_BUNDLE") ? imageUrl.trim() : "", // 🚨 PASSING IMAGE
       triggerItemId: activeTab === "PAIRING" ? triggerItem?.id : null,
       offerItemIds: safeOfferIds,
       itemTags: safeItemTags,
@@ -190,7 +192,7 @@ export default function UpsellEnginePage() {
   };
 
   const resetForm = () => {
-    setTitle(""); setTriggerItem(null); setSelectedItems([]); setSearchQuery(""); 
+    setTitle(""); setImageUrl(""); setTriggerItem(null); setSelectedItems([]); setSearchQuery(""); 
     setCartThreshold(""); setDiscountedPrice(""); setCartDiscountPercent("");
   };
 
@@ -267,7 +269,7 @@ export default function UpsellEnginePage() {
           <button onClick={() => setActiveTab("SMART_BUNDLE")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "SMART_BUNDLE" ? 'bg-amber-100 text-amber-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><Zap size={16}/> Bundles</button>
         </div>
 
-        {/* 🚨 THE PROFIT PLAYBOOK (Educational Header) */}
+        {/* 🚨 THE PROFIT PLAYBOOK */}
         <div className={`mb-8 p-5 rounded-[1.5rem] border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 animate-slide-up ${tabInfo[activeTab].bg} ${tabInfo[activeTab].border}`}>
            <div className="flex items-start gap-4 flex-1">
              <div className={`w-12 h-12 rounded-full flex items-center justify-center bg-white shadow-sm shrink-0 border ${tabInfo[activeTab].border}`}>
@@ -291,79 +293,90 @@ export default function UpsellEnginePage() {
             const triggerItemName = itemMap.get(camp.triggerItemId)?.name || "Deleted Item";
             
             return (
-              <div key={camp.id} className="bg-white rounded-[2rem] p-6 shadow-sm border border-slate-200 hover:shadow-xl hover:border-emerald-200 transition-all relative overflow-hidden flex flex-col group">
-                <div className="flex justify-between items-start mb-4 relative z-10">
-                  <div className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border shadow-sm ${camp.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
-                    {camp.isActive ? '🟢 Active Live' : '⏸️ Paused'}
-                  </div>
-                  <button onClick={() => setDeleteModal({isOpen: true, id: camp.id, title: camp.title})} className="text-slate-300 hover:text-rose-500 hover:bg-rose-50 p-2 rounded-xl transition-colors"><Trash2 size={16}/></button>
-                </div>
-
-                <h3 className="text-xl font-black text-slate-900 leading-tight mb-4 relative z-10 pr-4">{camp.title}</h3>
+              <div key={camp.id} className="bg-white rounded-[2rem] shadow-sm border border-slate-200 hover:shadow-xl hover:border-emerald-200 transition-all relative overflow-hidden flex flex-col group">
                 
-                {/* 🚨 THE MINI-RECEIPT (Rich Rule Visualization) */}
-                <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 mb-6 relative z-10 flex-1 shadow-inner">
-                  
-                  {/* Rule Header Logic */}
-                  {camp.type === "PAIRING" && (
-                    <div className="mb-3 pb-3 border-b border-slate-200">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-blue-500 flex items-center gap-1 mb-1"><ShoppingCart size={10}/> If Customer Adds:</span>
-                      <p className="text-sm font-black text-slate-800">{triggerItemName}</p>
-                    </div>
-                  )}
+                {/* 🚨 RENDER THE THUMBNAIL IF IT EXISTS */}
+                {camp.imageUrl && (activeTab === "COLLECTION" || activeTab === "SMART_BUNDLE") && (
+                  <div className="w-full h-36 bg-slate-100 relative shrink-0 border-b border-slate-100">
+                     <img src={camp.imageUrl} alt={camp.title} className="w-full h-full object-cover" />
+                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
+                  </div>
+                )}
 
-                  {camp.type === "CART_VALUE" && (
-                    <div className="mb-3 pb-3 border-b border-slate-200">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-emerald-600 flex items-center gap-1 mb-1"><Zap size={10}/> If Cart Reaches: <span className="text-emerald-700 text-sm">₹{camp.cartThreshold}</span></span>
-                      {camp.cartDiscountPercent > 0 && <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-1 rounded inline-block mt-1">Get {camp.cartDiscountPercent}% OFF Cart</span>}
+                <div className="p-6 flex flex-col flex-1">
+                  <div className={`flex justify-between items-start mb-4 relative z-10 ${camp.imageUrl ? '-mt-12' : ''}`}>
+                    <div className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest border shadow-sm ${camp.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
+                      {camp.isActive ? '🟢 Active Live' : '⏸️ Paused'}
                     </div>
-                  )}
-
-                  {/* The Items Inside the Rule */}
-                  <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2 flex items-center gap-1">
-                    <PackageOpen size={10}/> {camp.type === "PAIRING" ? "Then Suggest:" : "Items in this Rule:"}
-                  </span>
-                  
-                  <div className="space-y-2 mt-2">
-                    {parsedBundle.map((b: any, idx: number) => {
-                      const itemData = itemMap.get(b.itemId);
-                      if (!itemData) return null;
-                      return (
-                        <div key={idx} className="flex justify-between items-center bg-white p-2 rounded-lg border border-slate-100 shadow-sm">
-                          <div className="flex flex-col flex-1 pr-2">
-                            <span className="text-xs font-black text-slate-700 leading-tight">
-                              {b.quantity > 1 && <span className="text-amber-500 mr-1">{b.quantity}x</span>}
-                              {itemData.name}
-                            </span>
-                            {b.tag && <span className="text-[8px] font-black text-purple-500 mt-0.5 bg-purple-50 w-fit px-1.5 rounded">{b.tag}</span>}
-                          </div>
-                          <div className="flex flex-col items-end shrink-0">
-                            {b.overridePrice ? (
-                              <>
-                                <span className="text-[8px] line-through text-slate-400 font-bold">₹{itemData.price}</span>
-                                <span className="text-xs font-black text-emerald-600">₹{b.overridePrice}</span>
-                              </>
-                            ) : (
-                              <span className="text-xs font-bold text-slate-500">₹{itemData.price}</span>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
+                    <button onClick={() => setDeleteModal({isOpen: true, id: camp.id, title: camp.title})} className={`hover:text-rose-500 hover:bg-rose-50 p-2 rounded-xl transition-colors ${camp.imageUrl ? 'bg-white/20 backdrop-blur text-white border border-white/30' : 'text-slate-300'}`}><Trash2 size={16}/></button>
                   </div>
 
-                  {/* Bundle Total Override Display */}
-                  {camp.type === "SMART_BUNDLE" && (
-                    <div className="mt-4 pt-3 border-t border-amber-200 flex justify-between items-center bg-amber-50 p-2 rounded-xl">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-amber-800">Final Bundle Price</span>
-                      <span className="text-lg font-black text-amber-600">₹{camp.discountedPrice}</span>
-                    </div>
-                  )}
-                </div>
+                  <h3 className={`text-xl font-black leading-tight mb-4 relative z-10 pr-4 ${camp.imageUrl ? 'text-white drop-shadow-md' : 'text-slate-900'}`}>{camp.title}</h3>
+                  
+                  {/* 🚨 THE MINI-RECEIPT (Rich Rule Visualization) */}
+                  <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 mb-6 relative z-10 flex-1 shadow-inner mt-2">
+                    
+                    {/* Rule Header Logic */}
+                    {camp.type === "PAIRING" && (
+                      <div className="mb-3 pb-3 border-b border-slate-200">
+                        <span className="text-[9px] font-black uppercase tracking-widest text-blue-500 flex items-center gap-1 mb-1"><ShoppingCart size={10}/> If Customer Adds:</span>
+                        <p className="text-sm font-black text-slate-800">{triggerItemName}</p>
+                      </div>
+                    )}
 
-                <button onClick={() => toggleStatus(camp.id, camp.isActive)} className={`w-full py-3.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 ${camp.isActive ? 'bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800' : 'bg-slate-900 text-white hover:bg-black shadow-[0_5px_15px_rgba(0,0,0,0.15)]'}`}>
-                  {camp.isActive ? 'Pause Rule' : <><Zap size={14}/> Activate Rule</>}
-                </button>
+                    {camp.type === "CART_VALUE" && (
+                      <div className="mb-3 pb-3 border-b border-slate-200">
+                        <span className="text-[9px] font-black uppercase tracking-widest text-emerald-600 flex items-center gap-1 mb-1"><Zap size={10}/> If Cart Reaches: <span className="text-emerald-700 text-sm">₹{camp.cartThreshold}</span></span>
+                        {camp.cartDiscountPercent > 0 && <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-1 rounded inline-block mt-1">Get {camp.cartDiscountPercent}% OFF Cart</span>}
+                      </div>
+                    )}
+
+                    {/* The Items Inside the Rule */}
+                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-2 flex items-center gap-1">
+                      <PackageOpen size={10}/> {camp.type === "PAIRING" ? "Then Suggest:" : "Items in this Rule:"}
+                    </span>
+                    
+                    <div className="space-y-2 mt-2">
+                      {parsedBundle.map((b: any, idx: number) => {
+                        const itemData = itemMap.get(b.itemId);
+                        if (!itemData) return null;
+                        return (
+                          <div key={idx} className="flex justify-between items-center bg-white p-2 rounded-lg border border-slate-100 shadow-sm">
+                            <div className="flex flex-col flex-1 pr-2">
+                              <span className="text-xs font-black text-slate-700 leading-tight line-clamp-1">
+                                {b.quantity > 1 && <span className="text-amber-500 mr-1">{b.quantity}x</span>}
+                                {itemData.name}
+                              </span>
+                              {b.tag && <span className="text-[8px] font-black text-purple-500 mt-0.5 bg-purple-50 w-fit px-1.5 rounded">{b.tag}</span>}
+                            </div>
+                            <div className="flex flex-col items-end shrink-0">
+                              {b.overridePrice ? (
+                                <>
+                                  <span className="text-[8px] line-through text-slate-400 font-bold">₹{itemData.price}</span>
+                                  <span className="text-xs font-black text-emerald-600">₹{b.overridePrice}</span>
+                                </>
+                              ) : (
+                                <span className="text-xs font-bold text-slate-500">₹{itemData.price}</span>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+
+                    {/* Bundle Total Override Display */}
+                    {camp.type === "SMART_BUNDLE" && (
+                      <div className="mt-4 pt-3 border-t border-amber-200 flex justify-between items-center bg-amber-50 p-2 rounded-xl">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-amber-800">Final Bundle Price</span>
+                        <span className="text-lg font-black text-amber-600">₹{camp.discountedPrice}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <button onClick={() => toggleStatus(camp.id, camp.isActive)} className={`w-full py-3.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all relative z-10 flex items-center justify-center gap-2 ${camp.isActive ? 'bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-800' : 'bg-slate-900 text-white hover:bg-black shadow-[0_5px_15px_rgba(0,0,0,0.15)]'}`}>
+                    {camp.isActive ? 'Pause Rule' : <><Zap size={14}/> Activate Rule</>}
+                  </button>
+                </div>
               </div>
             )
           })}
@@ -424,6 +437,19 @@ export default function UpsellEnginePage() {
                   <Lightbulb size={20} className={`${tabInfo[activeTab].color} shrink-0 mt-0.5`} />
                   <p className={`text-[11px] font-bold ${tabInfo[activeTab].color} leading-relaxed`}><span className="font-black uppercase tracking-widest text-[9px] block mb-1">How it works</span>{tabInfo[activeTab].desc}</p>
                 </div>
+
+                {/* 🚨 THUMBNAIL INPUT (Only for Collections & Bundles) */}
+                {(activeTab === "COLLECTION" || activeTab === "SMART_BUNDLE") && (
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 shadow-inner">
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Thumbnail Image URL (For Customer App)</label>
+                    <div className="flex items-center gap-3">
+                      <div className="w-16 h-16 rounded-xl border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
+                        {imageUrl ? <img src={imageUrl} alt="Preview" className="w-full h-full object-cover"/> : <ImageIcon size={24} className="text-slate-300"/>}
+                      </div>
+                      <input type="text" placeholder="https://... (Paste image link here)" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} className="flex-1 bg-white border border-slate-200 rounded-xl px-4 py-3.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-colors shadow-sm" />
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">
