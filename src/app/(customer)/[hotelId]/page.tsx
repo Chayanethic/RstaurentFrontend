@@ -15,22 +15,22 @@ export default function CustomerApp() {
   const router = useRouter();
   const hotelId = params?.hotelId;
   const searchParams = useSearchParams();
-  const tableNumber = searchParams.get("table"); 
-  
+  const tableNumber = searchParams.get("table");
+
   const [customer, setCustomer] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<string>("MENU"); 
+  const [activeTab, setActiveTab] = useState<string>("MENU");
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [dietaryMode, setDietaryMode] = useState<string>("ALL");
   const [isVipModalOpen, setIsVipModalOpen] = useState<boolean>(false);
   const [hotelInfo, setHotelInfo] = useState<any>(null);
   const [marketing, setMarketing] = useState<any>(null);
-  
+
   const [categories, setCategories] = useState<any[]>([]);
-  const [activeCategoryId, setActiveCategoryId] = useState<string | null>("COMBOS"); 
+  const [activeCategoryId, setActiveCategoryId] = useState<string | null>("COMBOS");
   const [itemsCache, setItemsCache] = useState<Record<string, any[]>>({});
   const [isFetchingItems, setIsFetchingItems] = useState<boolean>(false);
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
-  const [visibleCount, setVisibleCount] = useState<number>(12); 
+  const [visibleCount, setVisibleCount] = useState<number>(12);
 
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [upsellCampaigns, setUpsellCampaigns] = useState<any[]>([]);
@@ -39,24 +39,24 @@ export default function CustomerApp() {
   const [ordersPage, setOrdersPage] = useState<number>(1);
   const [hasMoreOrders, setHasMoreOrders] = useState<boolean>(false);
   const [isFetchingMore, setIsFetchingMore] = useState<boolean>(false);
-  
+
   const [customerStats, setCustomerStats] = useState<{ visits: number; spent: number; streakVisits: number; streakSpent: number }>({ visits: 0, spent: 0, streakVisits: 0, streakSpent: 0 });
-  
+
   const [cart, setCart] = useState<any>({});
   const [checkoutPhase, setCheckoutPhase] = useState<string>("IDLE");
-  const [paymentMethod, setPaymentMethod] = useState<string>("UPI"); 
+  const [paymentMethod, setPaymentMethod] = useState<string>("UPI");
   const [isProcessingPayment, setIsProcessingPayment] = useState<boolean>(false);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
-  const [authStep, setAuthStep] = useState<string>("PHONE"); 
+  const [authStep, setAuthStep] = useState<string>("PHONE");
   const [phone, setPhone] = useState<string>("");
   const [name, setName] = useState<string>("");
   const [otp, setOtp] = useState<string>("");
   const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
-  
+
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [globalSearchResults, setGlobalSearchResults] = useState<any[]>([]);
@@ -77,7 +77,7 @@ export default function CustomerApp() {
           fetch(`${BACKEND_URL}/api/marketing/campaigns?hotelId=${hotelId}&_t=${now}`),
           fetch(`${BACKEND_URL}/api/upsells/active?hotelId=${hotelId}&_t=${now}`)
         ]);
-        
+
         let fetchedCategories = [];
         if (catRes.ok) {
           fetchedCategories = await catRes.json() || [];
@@ -91,8 +91,8 @@ export default function CustomerApp() {
           const campData = await campRes.json();
           const activeCamps = campData.campaigns || [];
           setCampaigns(activeCamps);
-          
-          const hasCombos = activeCamps.filter((c:any) => c.promotionLabel === 'Combo Deal').length > 0;
+
+          const hasCombos = activeCamps.filter((c: any) => c.promotionLabel === 'Combo Deal').length > 0;
           if (hasCombos) setActiveCategoryId("COMBOS");
           else if (fetchedCategories.length > 0) setActiveCategoryId(fetchedCategories[0].id);
         }
@@ -102,10 +102,10 @@ export default function CustomerApp() {
   }, [hotelId]);
 
   useEffect(() => {
-    if (!activeCategoryId || activeCategoryId === "COMBOS" || itemsCache[activeCategoryId]) return; 
-    
+    if (!activeCategoryId || activeCategoryId === "COMBOS" || itemsCache[activeCategoryId]) return;
+
     const isUpsellCat = upsellCampaigns.some(c => c.id === activeCategoryId);
-    if (isUpsellCat) return; 
+    if (isUpsellCat) return;
 
     const fetchItems = async () => {
       setIsFetchingItems(true);
@@ -129,15 +129,15 @@ export default function CustomerApp() {
       setIsSearching(false);
       return;
     }
-    if (query.length < 3) return; 
+    if (query.length < 3) return;
 
     setIsSearching(true);
     const delayDebounceFn = setTimeout(async () => {
       try {
         const res = await fetch(`${BACKEND_URL}/api/menu/search?hotelId=${hotelId}&q=${encodeURIComponent(query)}`);
         if (res.ok) setGlobalSearchResults(await res.json() || []);
-      } catch (e) {} finally { setIsSearching(false); }
-    }, 800); 
+      } catch (e) { } finally { setIsSearching(false); }
+    }, 800);
 
     return () => clearTimeout(delayDebounceFn);
   }, [searchQuery, hotelId]);
@@ -152,14 +152,14 @@ export default function CustomerApp() {
         else {
           setPastOrders(prev => {
             const existingIds = new Set(prev.map(o => o.id));
-            const newOrders = data.orders.filter((o:any) => !existingIds.has(o.id));
+            const newOrders = data.orders.filter((o: any) => !existingIds.has(o.id));
             return [...prev, ...newOrders];
           });
         }
         setHasMoreOrders(data.hasMore || false);
         setCustomerStats({ visits: data.totalVisits || 0, spent: data.totalSpent || 0, streakVisits: data.streakVisits || 0, streakSpent: data.streakSpent || 0 });
       }
-    } catch (err) {}
+    } catch (err) { }
   };
 
   const loadMoreOrders = async () => {
@@ -178,27 +178,27 @@ export default function CustomerApp() {
     toast.success("Order status refreshed!");
   };
 
-  useEffect(() => { 
+  useEffect(() => {
     if (customer?.id && hotelId) {
       setOrdersPage(1);
-      fetchMyOrders(1); 
+      fetchMyOrders(1);
     }
-  }, [customer?.id, hotelId]); 
+  }, [customer?.id, hotelId]);
 
   const handleSendOTP = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (phone.length < 10 || !name) return toast.error("Please enter a valid Name and Phone Number.");
-    
+
     setIsAuthenticating(true);
     try {
       const res = await fetch(`${BACKEND_URL}/api/customer/auth`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "SEND_OTP", phone, name }) });
       const data = await res.json();
-      if (data.success) { 
-        setAuthStep("OTP"); 
+      if (data.success) {
+        setAuthStep("OTP");
         if (data.testOtp) toast.success(`TEST OTP: ${data.testOtp}`, { icon: '🛠️', duration: 8000, style: { borderRadius: '12px', background: '#f59e0b', color: '#fff', fontWeight: '900', letterSpacing: '2px' } });
         else toast.success(`OTP sent to +91 ${phone}`, { icon: '📱', style: { borderRadius: '10px', background: '#333', color: '#fff' } });
       } else toast.error(data.error || "Failed to send OTP.");
-    } catch(err) { toast.error("Network Error."); }
+    } catch (err) { toast.error("Network Error."); }
     setIsAuthenticating(false);
   };
 
@@ -211,14 +211,14 @@ export default function CustomerApp() {
       if (data.success) {
         setCustomer(data.customer);
         localStorage.setItem(`customer_session_${hotelId}`, JSON.stringify(data.customer));
-        setTimeout(() => { setOrdersPage(1); fetchMyOrders(1); }, 500); 
+        setTimeout(() => { setOrdersPage(1); fetchMyOrders(1); }, 500);
       } else alert("Invalid OTP.");
-    } catch(err) {}
+    } catch (err) { }
     setIsAuthenticating(false);
   };
 
   const formatTime = (time24: string) => {
-    if(!time24) return "";
+    if (!time24) return "";
     const [h, m] = time24.split(":");
     let hours = parseInt(h);
     const ampm = hours >= 12 ? 'PM' : 'AM';
@@ -258,34 +258,47 @@ export default function CustomerApp() {
   const safeCart = cart || {};
   const cartArray = Object.values(safeCart);
   const totalItems: number = cartArray.reduce((sum: number, item: any) => sum + (item?.quantity || 0), 0);
-  const cartSubtotal: number = cartArray.reduce((sum: number, item: any) => sum + ((item?.pricePaid || 0) * (item?.quantity || 0)), 0);
-  
+  const cartSubtotal: number = cartArray.reduce(
+    (sum: number, item: any) => {
+
+      const actualPrice =
+        item?.item?.specialCartDropPrice ??
+        item?.pricePaid ??
+        0;
+
+      return (
+        sum +
+        (actualPrice * (item?.quantity || 0))
+      );
+    },
+    0
+  );
   // 🚨 FIXED: addToCart now specifically isolates Cart Drop Offers
   const addToCart = (item: any, isComboContext: boolean = false, overridePrice?: number, isCartDropOffer: boolean = false) => {
-    if(!item || !item.id) return;
-    
+    if (!item || !item.id) return;
+
     // Separate key for drop offers to prevent price bleed
     const cartKey = isCartDropOffer ? `${item.id}_cartdrop` : (isComboContext ? `${item.id}_combo` : item.id);
     const priceToCharge = overridePrice !== undefined ? overridePrice : getDisplayPrice(item, isComboContext);
-    
+
     setCart((prev: any) => {
       const currentQty = prev[cartKey]?.quantity || 0;
-      
+
       // Strict 1-item limit for heavily discounted cart drop items
       if (isCartDropOffer && currentQty >= 1) {
         toast.error("Max 1 allowed at discount price.");
-        return prev; 
+        return prev;
       }
 
-      return { 
-        ...prev, 
-        [cartKey]: { 
-          item, 
-          isComboContext, 
-          isCartDropOffer, 
-          pricePaid: priceToCharge, 
-          quantity: currentQty + 1 
-        } 
+      return {
+        ...prev,
+        [cartKey]: {
+          item,
+          isComboContext,
+          isCartDropOffer,
+          pricePaid: priceToCharge,
+          quantity: currentQty + 1
+        }
       };
     });
   };
@@ -303,22 +316,22 @@ export default function CustomerApp() {
 
   let flashDiscountAmount = 0;
   if (isFlashDealLive() && marketing?.settings?.flashDealDiscount && marketing.settings.flashDealType === 'ENTIRE_MENU') {
-      flashDiscountAmount = Math.floor(cartSubtotal * (marketing.settings.flashDealDiscount / 100));
+    flashDiscountAmount = Math.floor(cartSubtotal * (marketing.settings.flashDealDiscount / 100));
   }
   const cartDropCampaign = upsellCampaigns.find(c => c.type === 'CART_VALUE' && cartSubtotal >= c.cartThreshold);
   let advancedCartDiscount = 0;
   if (cartDropCampaign && cartDropCampaign.cartDiscountPercent > 0) {
-      advancedCartDiscount = Math.floor(cartSubtotal * (cartDropCampaign.cartDiscountPercent / 100));
+    advancedCartDiscount = Math.floor(cartSubtotal * (cartDropCampaign.cartDiscountPercent / 100));
   }
   const finalGlobalDiscount = Math.max(flashDiscountAmount, advancedCartDiscount);
-  
+
   const taxableAmount = Math.max(0, cartSubtotal - finalGlobalDiscount);
 
   let activeTaxes: any[] = [{ name: "GST", rate: "5" }];
   if (hotelInfo) {
     if (Array.isArray(hotelInfo.customTaxes) && hotelInfo.customTaxes.length > 0) activeTaxes = hotelInfo.customTaxes;
     else if (typeof hotelInfo.customTaxes === 'string') {
-      try { const parsed = JSON.parse(hotelInfo.customTaxes); if (Array.isArray(parsed) && parsed.length > 0) activeTaxes = parsed; } catch(e) {}
+      try { const parsed = JSON.parse(hotelInfo.customTaxes); if (Array.isArray(parsed) && parsed.length > 0) activeTaxes = parsed; } catch (e) { }
     } else if (hotelInfo.taxName) activeTaxes = [{ name: hotelInfo.taxName, rate: hotelInfo.taxPercentage?.toString() || "5" }];
   }
 
@@ -347,25 +360,34 @@ export default function CustomerApp() {
 
   const processFinalOrder = async () => {
     setIsProcessingPayment(true);
-    const orderItems = Object.entries(safeCart).map(([cartKey, cartItem]: [string, any]) => ({ menuItemId: cartItem.item.id, quantity: cartItem.quantity }));
-    const isVipUsed = appliedCoupon && appliedCoupon.code === (marketing?.loyalty?.couponCode || 'VIP_REWARD');
+    const orderItems = Object.entries(safeCart).map(
+      ([cartKey, cartItem]: [string, any]) => ({
+
+        // 🚨 FIX FOR VIP REWARD ITEMS
+        menuItemId:
+          cartItem.item?.originalItemId ||
+          cartItem.item?.id,
+
+        quantity: cartItem.quantity,
+      })
+    ); const isVipUsed = appliedCoupon && appliedCoupon.code === (marketing?.loyalty?.couponCode || 'VIP_REWARD');
 
     try {
       const res = await fetch(`${BACKEND_URL}/api/orders`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           hotelId, tableNumber, items: orderItems, totalAmount: grandTotal, customerId: customer.id, paymentMethod,
-          paymentStatus: paymentMethod === "CASH" ? "PENDING" : "COMPLETED", vipRewardUsed: !!isVipUsed  
+          paymentStatus: paymentMethod === "CASH" ? "PENDING" : "COMPLETED", vipRewardUsed: !!isVipUsed
         })
       });
 
       if (!res.ok) {
-         const err = await res.json();
-         toast.error("Order Failed: " + (err.details || err.error || "Please try again."));
-         setIsProcessingPayment(false); return; 
+        const err = await res.json();
+        toast.error("Order Failed: " + (err.details || err.error || "Please try again."));
+        setIsProcessingPayment(false); return;
       }
       setOrdersPage(1);
-      await fetchMyOrders(1); 
+      await fetchMyOrders(1);
       setCart({}); setAppliedCoupon(null); setCouponInput(""); setIsProcessingPayment(false); setCheckoutPhase("SUCCESS");
     } catch (error) { toast.error("Network Error! Could not reach the server."); setIsProcessingPayment(false); }
   };
@@ -376,7 +398,7 @@ export default function CustomerApp() {
 
   const activeCategoryData = activeCategoryId === "COMBOS" ? { name: "Special Combos" } : categories.find(c => c.id === activeCategoryId);
   const activeCategoryItems = activeCategoryId === "COMBOS" ? comboDeals : (itemsCache[activeCategoryId || ""] || []);
-  
+
   const toggleCategoryExpand = () => { if (!activeCategoryId) return; setExpandedCategories(prev => ({ ...prev, [activeCategoryId]: !prev[activeCategoryId] })); };
   const handleSelfieCapture = (e: React.ChangeEvent<HTMLInputElement>) => { const file = e.target.files?.[0]; if (file) setSelfieUrl(URL.createObjectURL(file)); };
 
@@ -388,40 +410,41 @@ export default function CustomerApp() {
   return (
     <div className="print:hidden h-[100dvh] w-full bg-[#fafafa] text-slate-800 font-sans relative overflow-hidden flex flex-col selection:bg-amber-200">
       <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-emerald-400/10 rounded-full blur-[100px] pointer-events-none mix-blend-multiply"></div>
-      
+
       {!customer && (
         <LoginScreen hotelInfo={hotelInfo} authStep={authStep} name={name} setName={setName} phone={phone} setPhone={setPhone} otp={otp} setOtp={setOtp} isAuthenticating={isAuthenticating} handleSendOTP={handleSendOTP} handleVerifyOTP={handleVerifyOTP} />
       )}
 
       {customer && checkoutPhase === "IDLE" && (
-        <MenuScreen 
-          hotelInfo={hotelInfo} marketing={marketing} tableNumber={tableNumber} activeTab={activeTab} setActiveTab={setActiveTab} 
-          isSearchOpen={isSearchOpen} setIsSearchOpen={setIsSearchOpen} searchQuery={searchQuery} setSearchQuery={setSearchQuery} 
-          dietaryMode={dietaryMode} setDietaryMode={setDietaryMode} isVipModalOpen={isVipModalOpen} setIsVipModalOpen={setIsVipModalOpen} 
+        <MenuScreen
+          hotelInfo={hotelInfo} marketing={marketing} tableNumber={tableNumber} activeTab={activeTab} setActiveTab={setActiveTab}
+          isSearchOpen={isSearchOpen} setIsSearchOpen={setIsSearchOpen} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
+          dietaryMode={dietaryMode} setDietaryMode={setDietaryMode} isVipModalOpen={isVipModalOpen} setIsVipModalOpen={setIsVipModalOpen}
           isFlashDealLive={isFlashDealLive} formatTime={formatTime} comboDeals={comboDeals} highlightedCampaigns={highlightedCampaigns} flashDealItems={flashDealItems}
           categories={categories} activeCategoryId={activeCategoryId} setActiveCategoryId={setActiveCategoryId} activeCategoryData={activeCategoryData}
           activeCategoryItems={activeCategoryItems} visibleCount={visibleCount} setVisibleCount={setVisibleCount} expandedCategories={expandedCategories} toggleCategoryExpand={toggleCategoryExpand}
-          cart={cart} setCart={setCart} cartArray={cartArray} totalItems={totalItems} cartSubtotal={cartSubtotal} flashDiscountAmount={finalGlobalDiscount} 
-          addToCart={addToCart} removeFromCart={removeFromCart} setCheckoutPhase={setCheckoutPhase} customerStats={customerStats} pastOrders={pastOrders} 
+          cart={cart} setCart={setCart} cartArray={cartArray} totalItems={totalItems} cartSubtotal={cartSubtotal} flashDiscountAmount={finalGlobalDiscount}
+          addToCart={addToCart} removeFromCart={removeFromCart} setCheckoutPhase={setCheckoutPhase} customerStats={customerStats} pastOrders={pastOrders}
           getDisplayPrice={getDisplayPrice} getOriginalCrossedOutPrice={getOriginalCrossedOutPrice} themePrimary={themePrimary} themeBg={themeBg} itemsCache={itemsCache}
           customer={customer} hasMoreOrders={hasMoreOrders} loadMoreOrders={loadMoreOrders} isFetchingMore={isFetchingMore} appliedCoupon={appliedCoupon} setAppliedCoupon={setAppliedCoupon}
-          globalSearchResults={globalSearchResults} isSearching={isSearching} refreshOrders={refreshOrders} 
-          upsellCampaigns={upsellCampaigns} 
+          globalSearchResults={globalSearchResults} isSearching={isSearching} refreshOrders={refreshOrders}
+          upsellCampaigns={upsellCampaigns}
         />
       )}
 
       {customer && checkoutPhase !== "IDLE" && (
-        <CheckoutScreen 
-          checkoutPhase={checkoutPhase} setCheckoutPhase={setCheckoutPhase} hotelInfo={hotelInfo} tableNumber={tableNumber} 
-          marketing={marketing} couponInput={couponInput} setCouponInput={setCouponInput} appliedCoupon={appliedCoupon} setAppliedCoupon={setAppliedCoupon} handleApplyCoupon={handleApplyCoupon} 
+        <CheckoutScreen
+          checkoutPhase={checkoutPhase} setCheckoutPhase={setCheckoutPhase} hotelInfo={hotelInfo} tableNumber={tableNumber}
+          marketing={marketing} couponInput={couponInput} setCouponInput={setCouponInput} appliedCoupon={appliedCoupon} setAppliedCoupon={setAppliedCoupon} handleApplyCoupon={handleApplyCoupon}
           cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} cartArray={cartArray} cartSubtotal={cartSubtotal} taxBreakdown={taxBreakdown} flashDiscountAmount={finalGlobalDiscount} discountAmount={discountAmount} grandTotal={grandTotal} formatTime={formatTime}
-          paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} processFinalOrder={processFinalOrder} isProcessingPayment={isProcessingPayment} 
-          fileInputRef={fileInputRef} handleSelfieCapture={handleSelfieCapture} customerStats={customerStats} customer={customer} 
+          paymentMethod={paymentMethod} setPaymentMethod={setPaymentMethod} processFinalOrder={processFinalOrder} isProcessingPayment={isProcessingPayment}
+          fileInputRef={fileInputRef} handleSelfieCapture={handleSelfieCapture} customerStats={customerStats} customer={customer}
           upsellCampaigns={upsellCampaigns} itemsCache={itemsCache}
         />
       )}
 
-      <style dangerouslySetInnerHTML={{__html: `
+      <style dangerouslySetInnerHTML={{
+        __html: `
         .custom-scrollbar::-webkit-scrollbar { display: none; } 
         .pb-safe { padding-bottom: env(safe-area-inset-bottom, 20px); }
         .animate-fade-in { animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; } 
