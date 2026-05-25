@@ -1,6 +1,6 @@
 "use client";
 import React, { useState, useMemo, useRef } from "react";
-import { Search, User, Receipt, RefreshCw, ShoppingCart, Crown, Gift, Sparkles, CheckCircle2, X, Grid, ChevronLeft, ArrowUp, ChevronRight } from "lucide-react";
+import { Search, User, Receipt, RefreshCw, ShoppingCart, Crown, Gift, Sparkles, CheckCircle2, X, Grid, ChevronLeft, ArrowUp, ChevronRight, Home } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { SquareItemCard, ComboBundleCard, CartControls, VegMark, NonVegMark, ZomatoStyleItemCard } from "./components/ItemCards";
@@ -15,6 +15,7 @@ import BottomCollection from "./components/BottomCollection";
 import BundleCollection from "./components/BundleCollection";
 import CollectionBox from "./components/CollectionBox";
 import FooterBanner from "./components/FooterBanner";
+import Profile from "./components/Profile";
 
 const findPerfectMatch = (addedItem: any, filteredUpsellCampaigns: any[]) => {
   return filteredUpsellCampaigns?.find((c: any) => c.type === 'PAIRING' && c.triggerItemId === addedItem.id);
@@ -173,20 +174,14 @@ export default function MenuScreen({
     return true;
   });
 
+  /* 🚨 VIP DYNAMIC LOGIC FOR MODAL */
   const isSpentBased = marketing?.loyalty?.conditionType === 'SPENT' || marketing?.loyalty?.minSpent > 0;
   const safeGoal = isSpentBased ? (marketing?.loyalty?.minSpent || marketing?.loyalty?.targetSpent || 5000) : (marketing?.loyalty?.minVisits || marketing?.loyalty?.targetVisits || 5);
   const currentValue = isSpentBased ? (customerStats?.streakSpent || 0) : (customerStats?.streakVisits || 0);
   const isGoalMet = currentValue >= safeGoal && currentValue > 0;
 
-  const handleDownloadBill = (order: any) => {
-    const billWindow = window.open('', '_blank');
-    if (!billWindow) { toast.error("Please allow popups to download your bill."); return; }
-    billWindow.document.write(`<html><body style="font-family:sans-serif; text-align:center; padding:20px;"><h2>Receipt #${order.id.substring(order.id.length - 8)}</h2><h3>${hotelInfo?.name || "Restaurant"}</h3><p>Total: Rs.${order.totalAmount}</p><script>window.onload=()=>window.print();</script></body></html>`);
-    billWindow.document.close();
-  };
-
   return (
-    <div className="flex flex-col flex-1 overflow-hidden w-full relative animate-fade-in z-10 bg-[#f4f6f8]">
+    <div className="flex flex-col flex-1 overflow-hidden w-full relative animate-fade-in z-10 bg-[#f4f6f8] mx-auto md:max-w-[768px] lg:max-w-none">
 
       {/* Scroll to Top Button */}
       {showScrollTop && !showCategorySidebar && activeTab === "MENU" && (
@@ -206,7 +201,7 @@ export default function MenuScreen({
             <SidebarCategories categories={categories} activeCategoryId={activeCategoryId} setActiveCategoryId={setActiveCategoryId} />
             <div className="flex-1 overflow-y-auto p-2 bg-[#f4f6f8] custom-scrollbar pb-32" ref={scrollRef}>
               <h3 className="text-[13px] font-black mb-3 px-1 text-slate-900 mt-2">{activeCategoryId === "ALL" ? "All Items" : (activeCategoryData?.name || "Menu Items")}</h3>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 w-full pb-6">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 w-full pb-6">
                 {activeCategoryId === "ALL" ? (
                   Object.values(itemsCache).flat().filter(Boolean)
                     .filter((item: any) => dietaryMode === "ALL" ? true : (dietaryMode === "VEG" ? item.isVeg : !item.isVeg))
@@ -231,10 +226,12 @@ export default function MenuScreen({
           {/* 🚨 CRITICAL FIX: MenuHeader is now INSIDE the scrollable container! */}
           <div className="flex-1 overflow-y-auto custom-scrollbar pb-[120px] w-full bg-transparent transform-gpu scroll-smooth" onScroll={handleScroll} ref={scrollRef}>
 
+            {/* 🚨 PASSED CUSTOMER STATS HERE FOR HEADER VIP LOGIC */}
             <MenuHeader
               hotelInfo={hotelInfo}
               tableNumber={tableNumber}
               marketing={marketing}
+              customerStats={customerStats} 
 
               isSearchOpen={isSearchOpen}
               setIsSearchOpen={setIsSearchOpen}
@@ -286,7 +283,7 @@ export default function MenuScreen({
                         </div>
                       ))}
                     </div>
-                    <div className="px-4 mt-2">
+                    <div className="px-4 mt-2 max-w-md mx-auto">
                       <button onClick={() => setShowCategorySidebar(true)} className="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-600 border border-emerald-100 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm">
                         Show More in {activeCategoryData?.name} <ChevronRight size={14} />
                       </button>
@@ -306,7 +303,7 @@ export default function MenuScreen({
                         </div>
                       ))}
                     </div>
-                    <div className="px-4 mt-2">
+                    <div className="px-4 mt-2 max-w-md mx-auto">
                       <button onClick={() => setShowCategorySidebar(true)} className="w-full bg-purple-50 hover:bg-purple-100 text-purple-600 border border-purple-100 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 active:scale-95 transition-all shadow-sm">
                         Show More Combos <ChevronRight size={14} />
                       </button>
@@ -319,12 +316,13 @@ export default function MenuScreen({
                     <TopCollection upsellCampaigns={top1} openCollectionModal={openCollectionModal} />
                     <TextCollection upsellCampaigns={text1} itemsCache={itemsCache} cart={cart} addToCart={addToCart} onInitialAdd={handleInitialAdd} removeFromCart={removeFromCart} getDisplayPrice={getDisplayPrice} getOriginalCrossedOutPrice={getOriginalCrossedOutPrice} themePrimary={themePrimary} openCollectionModal={openCollectionModal} />
 
+                    {/* 🚨 REMOVED upsellCampaigns={filteredUpsellCampaigns} FROM PROPS TO PREVENT DOUBLE RENDERING TEXT COLLECTIONS */}
                     <SpecialOffers
                       searchQuery={searchQuery} isEntireMenuFlashDeal={isEntireMenuFlashDeal} marketing={marketing} formatTime={formatTime}
                       filteredSpecials={filteredSpecials} topSpecials={filteredSpecials.slice(0, 4)} hasMoreSpecials={false}
                       flashDealItems={flashDealItems} cart={cart} addToCart={addToCart} onInitialAdd={handleInitialAdd} removeFromCart={removeFromCart}
                       getDisplayPrice={getDisplayPrice} getOriginalCrossedOutPrice={getOriginalCrossedOutPrice} themePrimary={themePrimary}
-                      upsellCampaigns={filteredUpsellCampaigns} cartSubtotal={cartSubtotal} itemsCache={itemsCache}
+                      cartSubtotal={cartSubtotal} itemsCache={itemsCache}
                     />
 
                     <BundleCollection upsellCampaigns={bundleCols} itemsCache={itemsCache} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} />
@@ -350,7 +348,7 @@ export default function MenuScreen({
                         <p className="text-[9px] md:text-[10px] font-bold text-slate-500 max-w-[200px] leading-relaxed">Please enter at least <span className="text-emerald-600 font-black">3 characters</span> to search.</p>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2 sm:gap-3 w-full pb-6">
+                      <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] md:grid-cols-4 lg:grid-cols-5 gap-2 sm:gap-3 w-full pb-6">
                         {filteredActiveItems.map((item: any) => <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} onInitialAdd={handleInitialAdd} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} />)}
                       </div>
                     )}
@@ -358,95 +356,23 @@ export default function MenuScreen({
                 )}
               </>
             ) : (
-              /* PROFILE TAB */
-              <div className="p-3 lg:p-8 w-full animate-fade-in">
-                <div className="max-w-2xl mx-auto w-full">
-                  {customer && (
-                    <div className="bg-gradient-to-r from-emerald-800 to-slate-900 p-4 md:p-5 rounded-2xl shadow-xl mb-6 flex justify-between items-center text-white border border-emerald-700/50 relative overflow-hidden group">
-                      <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/20 rounded-full blur-2xl"></div>
-                      <div className="flex items-center gap-3 relative z-10">
-                        <div className="w-12 h-12 md:w-14 md:h-14 bg-gradient-to-br from-emerald-400 to-teal-500 rounded-full flex items-center justify-center font-black text-xl border-2 border-white/20 shadow-inner">
-                          {customer.name?.charAt(0).toUpperCase() || <User size={20} />}
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-[9px] text-emerald-300 font-black uppercase tracking-widest mb-0.5">Welcome Back</span>
-                          <span className="text-lg md:text-xl font-black tracking-tight leading-none text-white">{customer.name}</span>
-                          <span className="text-[10px] font-bold text-slate-300 mt-1">{customer.phone}</span>
-                        </div>
-                      </div>
-                      <div className="bg-white/10 px-3 py-2 rounded-xl border border-white/10 flex flex-col items-center relative z-10">
-                        <span className="text-[8px] font-black text-emerald-300 uppercase tracking-widest mb-0.5">Total Spent</span>
-                        <span className="text-sm font-black">₹{customerStats?.spent || 0}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-base font-black text-slate-900 flex items-center gap-1.5"><Receipt size={16} /> Past Orders</h2>
-                    <button onClick={refreshOrders} className="text-[9px] font-black text-emerald-600 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 uppercase tracking-widest shadow-sm active:scale-95"><RefreshCw size={10} className={`inline ${isFetchingMore ? "animate-spin" : ""}`} /> Refresh</button>
-                  </div>
-
-                  {pastOrders.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-10 bg-white rounded-2xl border border-dashed border-slate-200">
-                      <Receipt size={32} className="text-slate-300 mb-2" />
-                      <p className="text-xs text-slate-500 font-bold">You have no past orders yet.</p>
-                    </div>
-                  ) : (
-                    pastOrders.map((order: any) => (
-                      <div key={order.id} className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 mb-3 hover:shadow-md transition-all">
-                        <div className="flex justify-between items-center mb-3 border-b border-slate-50 pb-2.5">
-                          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">{new Date(order.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
-                          <span className={`text-[8px] font-black uppercase px-2 py-1 rounded border ${order.status === 'COMPLETED' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>{order.status}</span>
-                        </div>
-
-                        <div className="space-y-1.5 mb-4">
-                          {order.items?.map((oi: any) => {
-                            const isCombo = oi.menuItem?.promotionLabel === 'Combo Deal';
-                            const price = oi.price || getDisplayPrice(oi.menuItem, isCombo);
-                            return (
-                              <div key={oi.id} className="flex justify-between text-[11px] text-slate-800 font-bold">
-                                <div className="flex flex-col">
-                                  <span><span className="text-emerald-600 mr-1.5">{oi.quantity}x</span> {oi.menuItem?.name}</span>
-                                </div>
-                                <span>₹{price * oi.quantity}</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        <div className="flex justify-between items-end pt-3 border-t border-slate-50">
-                          <div className="flex flex-col">
-                            <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Total Paid</span>
-                            <span className="text-sm font-black text-slate-900">₹{order.totalAmount}</span>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            {(order.paymentStatus === 'COMPLETED' || order.status === 'COMPLETED') && (
-                              <button onClick={() => handleDownloadBill(order)} className="text-[9px] font-black bg-slate-50 border border-slate-200 text-slate-600 px-3 py-1.5 rounded-lg uppercase tracking-widest active:scale-95 transition-all shadow-sm flex items-center gap-1 hover:bg-slate-100">
-                                <Receipt size={10} /> Bill
-                              </button>
-                            )}
-                            <button onClick={() => {
-                              if (order.items) {
-                                order.items.forEach((oi: any) => {
-                                  if (oi.menuItem?.isAvailable) {
-                                    const isCombo = oi.menuItem?.promotionLabel === 'Combo Deal';
-                                    for (let i = 0; i < oi.quantity; i++) addToCart(oi.menuItem, isCombo);
-                                  }
-                                });
-                                toast.success("Items added to cart!");
-                                setActiveTab("MENU");
-                              }
-                            }} className="text-[9px] font-black bg-emerald-600 text-white px-4 py-1.5 rounded-lg uppercase tracking-widest active:scale-95 transition-all shadow-[0_4px_10px_rgba(16,185,129,0.3)]">
-                              Reorder
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
+              <Profile
+                customer={customer}
+                customerStats={customerStats}
+                pastOrders={pastOrders}
+                refreshOrders={refreshOrders}
+                isFetchingMore={isFetchingMore}
+                hasMoreOrders={hasMoreOrders}
+                loadMoreOrders={loadMoreOrders}
+                comboDeals={comboDeals}
+                cart={cart}
+                setCart={setCart}
+                addToCart={addToCart}
+                setActiveTab={setActiveTab}
+                getDisplayPrice={getDisplayPrice}
+                hotelInfo={hotelInfo}
+                tableNumber={tableNumber}
+              />
             )}
           </div>
         </div>
@@ -459,10 +385,9 @@ export default function MenuScreen({
         tableNumber={tableNumber}
         upsellCampaigns={upsellCampaigns}
         cartSubtotal={cartSubtotal}
-
-        // 🚨 IMPORTANT
         cart={cart}
-      /> <SmartPairingModal pairingCampaign={activePairingRule} itemsCache={itemsCache} onAdd={handleAcceptUpsell} onDismiss={() => setActivePairingRule(null)} />
+      />
+      <SmartPairingModal pairingCampaign={activePairingRule} itemsCache={itemsCache} onAdd={handleAcceptUpsell} onDismiss={() => setActivePairingRule(null)} />
 
       {/* VIP LOYALTY MODAL */}
       {isVipModalOpen && marketing?.loyalty?.isActive && (
@@ -470,13 +395,11 @@ export default function MenuScreen({
           className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in"
           onClick={() => setIsVipModalOpen(false)}
         >
-
           {/* MODAL */}
           <div
             onClick={(e) => e.stopPropagation()}
             className="relative w-full max-w-[340px] bg-white rounded-[2rem] overflow-hidden shadow-[0_20px_80px_rgba(0,0,0,0.35)] border border-amber-100 animate-slide-up"
           >
-
             {/* CLOSE */}
             <button
               type="button"
@@ -488,23 +411,17 @@ export default function MenuScreen({
 
             {/* HEADER */}
             <div className="relative bg-gradient-to-br from-amber-400 via-orange-400 to-yellow-500 px-5 pt-6 pb-5 text-white overflow-hidden">
-
               <div className="absolute -top-10 -right-10 w-32 h-32 bg-white/10 rounded-full blur-3xl"></div>
-
               <div className="relative z-10 flex flex-col items-center text-center">
-
                 <div className="w-16 h-16 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shadow-xl mb-3">
                   <Crown size={30} className="text-white" />
                 </div>
-
                 <span className="text-[9px] font-black uppercase tracking-[0.3em] text-amber-100 mb-1">
                   VIP CLUB
                 </span>
-
                 <h2 className="text-xl font-black tracking-tight">
                   {marketing?.loyalty?.programName || "Rewards Club"}
                 </h2>
-
                 <p className="text-[10px] text-amber-50 mt-2 font-bold max-w-[220px] leading-relaxed">
                   {marketing?.loyalty?.description ||
                     "Unlock exclusive rewards and premium dining benefits."}
@@ -514,20 +431,16 @@ export default function MenuScreen({
 
             {/* CONTENT */}
             <div className="p-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
-
               {/* PROGRESS */}
               <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100">
-
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[9px] font-black uppercase tracking-widest text-slate-500">
                     Your Progress
                   </span>
-
                   <span className="text-[10px] font-black text-emerald-600">
                     {currentValue} / {safeGoal}
                   </span>
                 </div>
-
                 <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-700"
@@ -539,7 +452,6 @@ export default function MenuScreen({
                     }}
                   />
                 </div>
-
                 <div className="mt-3 text-center">
                   {isGoalMet ? (
                     <div className="flex items-center justify-center gap-1 text-emerald-600 font-black text-[10px]">
@@ -556,23 +468,18 @@ export default function MenuScreen({
 
               {/* REWARD RULES */}
               <div className="mt-4">
-
                 <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2 px-1">
                   Your Benefits
                 </h3>
-
                 <div className="space-y-2">
-
                   {/* DISCOUNT */}
                   {marketing?.loyalty?.rewardDiscount > 0 && (
                     <div className="flex items-center gap-3 bg-emerald-50 border border-emerald-100 rounded-xl p-3">
                       <Gift size={16} className="text-emerald-500 shrink-0" />
-
                       <div>
                         <h4 className="text-[10px] font-black text-slate-900">
                           {marketing.loyalty.rewardDiscount}% OFF Reward
                         </h4>
-
                         <p className="text-[8px] font-bold text-slate-500 mt-0.5">
                           Get exclusive VIP discount after completing your target.
                         </p>
@@ -587,12 +494,10 @@ export default function MenuScreen({
                         size={16}
                         className="text-amber-500 shrink-0"
                       />
-
                       <div>
                         <h4 className="text-[10px] font-black text-slate-900">
                           Free {marketing.loyalty.rewardItemName}
                         </h4>
-
                         <p className="text-[8px] font-bold text-slate-500 mt-0.5">
                           Unlock a complimentary reward item from the restaurant.
                         </p>
@@ -607,12 +512,10 @@ export default function MenuScreen({
                         size={16}
                         className="text-purple-500 shrink-0"
                       />
-
                       <div>
                         <h4 className="text-[10px] font-black text-slate-900">
                           Premium VIP Access
                         </h4>
-
                         <p className="text-[8px] font-bold text-slate-500 mt-0.5">
                           {marketing.loyalty.rewardDescription}
                         </p>
@@ -624,21 +527,17 @@ export default function MenuScreen({
 
               {/* CONDITION */}
               <div className="mt-4 bg-slate-900 rounded-2xl p-3 text-white">
-
                 <div className="flex items-center justify-between">
-
                   <div>
                     <span className="text-[8px] uppercase tracking-widest text-slate-400 font-black">
                       Unlock Condition
                     </span>
-
                     <h4 className="text-[11px] font-black mt-1">
                       {isSpentBased
                         ? `Spend ₹${safeGoal}`
                         : `Visit ${safeGoal} Times`}
                     </h4>
                   </div>
-
                   <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
                     <Crown size={18} className="text-amber-400" />
                   </div>
@@ -657,6 +556,7 @@ export default function MenuScreen({
           </div>
         </div>
       )}
+      
       {/* 🚨 FIX: Collection Modal Grid Sizing Preserved */}
       {viewAllModal.isOpen && (
         <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
@@ -675,7 +575,7 @@ export default function MenuScreen({
                   <p className="text-xs font-black uppercase tracking-widest text-emerald-600">Curating Collection...</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2 sm:gap-3 w-full pb-10">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] md:grid-cols-4 gap-2 sm:gap-3 w-full pb-10">
                   {viewAllModal.items.map((item: any) => (
                     <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} onInitialAdd={handleInitialAdd} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} />
                   ))}
@@ -686,14 +586,36 @@ export default function MenuScreen({
         </div>
       )}
 
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-100 pb-safe z-50 w-full shadow-[0_-5px_20px_rgba(0,0,0,0.03)]">
-        <div className="flex justify-around px-2 py-1 max-w-md mx-auto">
-          <button onClick={() => { setActiveTab("MENU"); setShowCategorySidebar(false); scrollToTop(); }} className={`flex flex-col items-center gap-0.5 p-1 w-1/2 rounded-lg transition-all ${activeTab === "MENU" ? "text-emerald-600" : "text-slate-400 hover:bg-slate-50"}`}>
-            <span className={`text-lg transition-transform ${activeTab === "MENU" && "scale-110 -translate-y-0.5"}`}>🍽️</span><span className="text-[8px] font-black uppercase tracking-widest">Menu</span>
+      {/* ZEPTO / ZOMATO STYLE ADVANCED BOTTOM NAV */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-100 pb-safe z-50 w-full shadow-[0_-8px_30px_rgba(0,0,0,0.04)]">
+        <div className="flex justify-around items-center px-4 pt-2 pb-1 max-w-md mx-auto">
+          
+          {/* Menu Tab */}
+          <button 
+            onClick={() => { setActiveTab("MENU"); setShowCategorySidebar(false); scrollToTop(); }} 
+            className="flex flex-col items-center gap-1 w-[72px] active:scale-95 transition-transform"
+          >
+            <div className={`relative flex items-center justify-center w-14 h-8 rounded-full transition-colors duration-300 ${activeTab === "MENU" ? "bg-emerald-100" : "bg-transparent"}`}>
+              <Home size={22} className={`transition-all duration-300 ${activeTab === "MENU" ? "text-emerald-600 fill-emerald-600" : "text-slate-400"}`} strokeWidth={activeTab === "MENU" ? 2.5 : 2} />
+            </div>
+            <span className={`text-[11px] transition-colors duration-300 ${activeTab === "MENU" ? "text-emerald-600 font-black" : "text-slate-500 font-bold"}`}>
+              Home
+            </span>
           </button>
-          <button onClick={() => setActiveTab("PAST_ORDERS")} className={`flex flex-col items-center gap-0.5 p-1 w-1/2 rounded-lg transition-all ${activeTab === "PAST_ORDERS" ? "text-emerald-600" : "text-slate-400 hover:bg-slate-50"}`}>
-            <span className={`text-lg transition-transform ${activeTab === "PAST_ORDERS" && "scale-110 -translate-y-0.5"}`}>🧾</span><span className="text-[8px] font-black uppercase tracking-widest">Profile</span>
+
+          {/* Profile Tab */}
+          <button 
+            onClick={() => setActiveTab("PAST_ORDERS")} 
+            className="flex flex-col items-center gap-1 w-[72px] active:scale-95 transition-transform"
+          >
+            <div className={`relative flex items-center justify-center w-14 h-8 rounded-full transition-colors duration-300 ${activeTab === "PAST_ORDERS" ? "bg-emerald-100" : "bg-transparent"}`}>
+              <User size={22} className={`transition-all duration-300 ${activeTab === "PAST_ORDERS" ? "text-emerald-600 fill-emerald-600" : "text-slate-400"}`} strokeWidth={activeTab === "PAST_ORDERS" ? 2.5 : 2} />
+            </div>
+            <span className={`text-[11px] transition-colors duration-300 ${activeTab === "PAST_ORDERS" ? "text-emerald-600 font-black" : "text-slate-500 font-bold"}`}>
+              Profile
+            </span>
           </button>
+
         </div>
       </div>
 

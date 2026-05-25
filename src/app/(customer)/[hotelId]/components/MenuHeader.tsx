@@ -14,6 +14,7 @@ export default function MenuHeader({
   hotelInfo,
   tableNumber,
   marketing,
+  customerStats, // 🚨 ADDED: Needed to calculate VIP status
 
   isSearchOpen,
   setIsSearchOpen,
@@ -38,10 +39,18 @@ export default function MenuHeader({
     }
   };
 
+  /* ─────────────────────────────────────────────────────────────
+     🚨 VIP REWARD CALCULATION LOGIC
+     Updated to perfectly match your backend's LoyaltyProgram model
+     (Strictly Visit-Based, using streakVisits and targetVisits)
+  ───────────────────────────────────────────────────────────── */
+  const safeGoal = marketing?.loyalty?.targetVisits || 5;
+  const currentValue = customerStats?.streakVisits || 0;
+
+  const isGoalMet = currentValue >= safeGoal && currentValue > 0;
+
   return (
     <div className="relative z-30">
-
-      
 
       {/* MAIN HEADER */}
       <div className="bg-white/95 px-3 md:px-6 py-2.5 flex justify-between items-center shadow-sm w-full backdrop-blur-md">
@@ -169,39 +178,39 @@ export default function MenuHeader({
             Non-Veg
           </button>
 
-         {/* VIP */}
-{marketing?.loyalty?.isActive && (
-  <div className="relative shrink-0">
+          {/* VIP */}
+          {marketing?.loyalty?.isActive && (
+            <div className="relative shrink-0">
 
-    {/* GLOW */}
-    {marketing?.loyalty?.isRewardUnlocked && (
-      <div className="absolute inset-0 rounded-xl bg-emerald-400/40 blur-md animate-pulse"></div>
-    )}
+              {/* GLOW */}
+              {isGoalMet && (
+                <div className="absolute inset-0 rounded-xl bg-emerald-400/40 blur-md animate-pulse"></div>
+              )}
 
-    <button
-      type="button"
-      onClick={openVipModal}
-      className={`relative z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border shadow-sm active:scale-95 transition-all font-black uppercase tracking-widest text-[8px] md:text-[9px] ${
-        marketing?.loyalty?.isRewardUnlocked
-          ? "bg-gradient-to-r from-emerald-500 to-teal-500 border-emerald-400 text-white shadow-[0_0_20px_rgba(16,185,129,0.35)]"
-          : "bg-gradient-to-r from-amber-100 to-orange-100 border-amber-300 text-amber-900"
-      }`}
-    >
-      <Sparkles
-        size={10}
-        className={`${
-          marketing?.loyalty?.isRewardUnlocked
-            ? "text-white animate-pulse"
-            : "text-orange-500"
-        }`}
-      />
+              <button
+                type="button"
+                onClick={openVipModal}
+                className={`relative z-10 flex items-center gap-1.5 px-3 py-1.5 rounded-lg border shadow-sm active:scale-95 transition-all font-black uppercase tracking-widest text-[8px] md:text-[9px] ${
+                  isGoalMet
+                    ? "bg-gradient-to-r from-emerald-500 to-teal-500 border-emerald-400 text-white shadow-[0_0_20px_rgba(16,185,129,0.35)]"
+                    : "bg-gradient-to-r from-amber-100 to-orange-100 border-amber-300 text-amber-900"
+                }`}
+              >
+                <Sparkles
+                  size={10}
+                  className={`${
+                    isGoalMet
+                      ? "text-white animate-pulse"
+                      : "text-orange-500"
+                  }`}
+                />
 
-      {marketing?.loyalty?.isRewardUnlocked
-        ? "Reward Ready"
-        : "VIP"}
-    </button>
-  </div>
-)}
+                {isGoalMet
+                  ? "Reward Ready"
+                  : "VIP"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import React from "react";
 import { Lock, Zap, Timer, Sparkles, ArrowUpCircle, Flame, ArrowRight, Megaphone, ChevronRight } from "lucide-react";
 import { UltraCompactItemCard } from "./CollectionBox";
 import toast from "react-hot-toast";
+
 export default function SpecialOffers({
   searchQuery,
   marketing,
@@ -26,9 +27,6 @@ export default function SpecialOffers({
   setViewAllModal,
   setModalVisibleCount,
   openCollectionModal,
-
-  setAppliedCoupon,
-  appliedCoupon,
 }: any) {
   if (searchQuery) return null;
 
@@ -37,7 +35,6 @@ export default function SpecialOffers({
   const unlockedDrop = cartDropRule && cartSubtotal >= cartDropRule.cartThreshold;
   const parsedDropItems = cartDropRule ? JSON.parse(cartDropRule.bundleItems || "[]") : [];
   const previewDropPrice = parsedDropItems.length > 0 ? parsedDropItems[0].overridePrice : null;
-
 
   const allCachedItems = Array.isArray(itemsCache)
     ? itemsCache
@@ -52,7 +49,6 @@ export default function SpecialOffers({
 
   const resolvedDropItems = parsedDropItems
     .map((b: any) => {
-
       const item = allCachedItems.find(
         (i: any) =>
           String(i?.id) === String(b?.itemId)
@@ -67,13 +63,6 @@ export default function SpecialOffers({
       };
     })
     .filter(Boolean);
-
-
-  const textCollections = (upsellCampaigns || []).filter((c: any) => {
-    if (c.type !== "COLLECTION") return false;
-    const tags = JSON.parse(c.itemTags || "{}");
-    return (c.collectionPosition === "TEXT" || tags["__collectionPosition"] === "TEXT");
-  });
 
   return (
     <div className="w-full flex flex-col gap-2">
@@ -175,20 +164,6 @@ export default function SpecialOffers({
                       </p>
                     </div>
                   </div>
-
-                  {/* VIP COUPON PREVIEW */}
-                  {cartDropRule.cartDiscountPercent > 0 && (
-                    <div className="px-3 py-2 rounded-2xl bg-white/10 backdrop-blur border border-white/10">
-
-                      <div className="text-[7px] font-black uppercase tracking-widest text-emerald-200">
-                        VIP Coupon
-                      </div>
-
-                      <div className="text-[13px] font-black text-white mt-0.5">
-                        {cartDropRule.cartDiscountPercent}% OFF
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 {/* PROGRESS */}
@@ -352,38 +327,12 @@ export default function SpecialOffers({
                       </h3>
 
                       <p className="text-[9px] font-bold text-emerald-50/90 mt-1 leading-relaxed max-w-[230px]">
-
-                        {cartDropRule.cartDiscountPercent > 0
-                          ? `You unlocked ${cartDropRule.cartDiscountPercent}% OFF on your order.`
-                          : resolvedDropItems.length > 0
-                            ? `Exclusive item rewards unlocked for your cart.`
-                            : "Premium rewards unlocked."}
-
+                        {resolvedDropItems.length > 0
+                          ? `Exclusive item rewards unlocked for your cart.`
+                          : "Premium rewards unlocked."}
                       </p>
                     </div>
                   </div>
-
-                  {cartDropRule.cartDiscountPercent > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAppliedCoupon({
-                          type: "PERCENTAGE",
-                          value:
-                            cartDropRule.cartDiscountPercent,
-                          code: "CART_DROP",
-                        });
-                      }}
-                      className={`px-3 py-2 rounded-xl text-[8px] font-black uppercase tracking-widest transition-all shadow-lg ${appliedCoupon?.code === "CART_DROP"
-                        ? "bg-white text-emerald-600"
-                        : "bg-white/15 text-white border border-white/20 hover:bg-white/20"
-                        }`}
-                    >
-                      {appliedCoupon?.code === "CART_DROP"
-                        ? "Applied"
-                        : `Apply ${cartDropRule.cartDiscountPercent}% OFF`}
-                    </button>
-                  )}
                 </div>
                 {/* REWARD TAG */}
                 <div className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/12 backdrop-blur border border-white/15 shadow-inner">
@@ -456,58 +405,58 @@ export default function SpecialOffers({
                               disabled={alreadyInCart}
                               onClick={() => {
 
-addToCart({
-  ...item,
+                                addToCart({
+                                  ...item,
 
-  // UNIQUE VIP ITEM
-  id: `${item.id}_reward_${cartDropRule.id}`,
+                                  // UNIQUE VIP ITEM
+                                  id: `${item.id}_reward_${cartDropRule.id}`,
 
-  // TRACK ORIGINAL
-  originalItemId: item.id,
+                                  // TRACK ORIGINAL
+                                  originalItemId: item.id,
 
-  // VIP FLAGS
-  isCartDropOffer: true,
-  cartDropRuleId: cartDropRule.id,
+                                  // VIP FLAGS
+                                  isCartDropOffer: true,
+                                  cartDropRuleId: cartDropRule.id,
 
-  // 🚨 FORCE SPECIAL PRICE EVERYWHERE
-  specialCartDropPrice:
-    Number(item.overridePrice || 2),
+                                  // 🚨 FORCE SPECIAL PRICE EVERYWHERE
+                                  specialCartDropPrice:
+                                    Number(item.overridePrice || 2),
 
-  price:
-    Number(item.overridePrice || 2),
+                                  price:
+                                    Number(item.overridePrice || 2),
 
-  basePrice:
-    Number(item.overridePrice || 2),
+                                  basePrice:
+                                    Number(item.overridePrice || 2),
 
-  sellingPrice:
-    Number(item.overridePrice || 2),
+                                  sellingPrice:
+                                    Number(item.overridePrice || 2),
 
-  mrp:
-    Number(item.overridePrice || 2),
+                                  mrp:
+                                    Number(item.overridePrice || 2),
 
-  discountedPrice:
-    Number(item.overridePrice || 2),
+                                  discountedPrice:
+                                    Number(item.overridePrice || 2),
 
-  finalPrice:
-    Number(item.overridePrice || 2),
+                                  finalPrice:
+                                    Number(item.overridePrice || 2),
 
-  pricePaid:
-    Number(item.overridePrice || 2),
+                                  pricePaid:
+                                    Number(item.overridePrice || 2),
 
-  // 🚨 SOME ITEMS USE VARIANTS
-  variants: item.variants?.map(
-    (v: any) => ({
-      ...v,
-      price:
-        Number(item.overridePrice || 2),
-      sellingPrice:
-        Number(item.overridePrice || 2),
-    })
-  ),
+                                  // 🚨 SOME ITEMS USE VARIANTS
+                                  variants: item.variants?.map(
+                                    (v: any) => ({
+                                      ...v,
+                                      price:
+                                        Number(item.overridePrice || 2),
+                                      sellingPrice:
+                                        Number(item.overridePrice || 2),
+                                    })
+                                  ),
 
-  quantityLimit: 1,
-});
-                               
+                                  quantityLimit: 1,
+                                });
+
                                 toast.success(
                                   `${item.name} unlocked for ₹${item.overridePrice} ✨`
                                 );
@@ -552,42 +501,6 @@ addToCart({
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* 🚨 TEXT COLLECTIONS */}
-      {textCollections.length > 0 && (
-        <div className="w-full flex flex-col gap-4 mt-2 mb-4">
-          {textCollections.map((c: any) => {
-            const parsedItems = JSON.parse(c.bundleItems || "[]");
-            const allCachedItems = Object.values(itemsCache || {}).flat();
-            const resolvedItems = parsedItems.map((b: any) => {
-              const it = allCachedItems.find((i: any) => i.id === b.itemId);
-              return it ? { ...it, overridePrice: b.overridePrice, tag: b.tag } : null;
-            }).filter(Boolean);
-
-            if (resolvedItems.length === 0) return null;
-
-            return (
-              <div key={c.id} className="w-full px-3 md:px-4">
-                <div className="flex justify-between items-center mb-2" onClick={() => openCollectionModal(c)}>
-                  <h2 className="text-[14px] font-black text-slate-900 tracking-tight">{c.title}</h2>
-                  <button className="text-[10px] font-bold text-rose-600 flex items-center">See all <ChevronRight size={12} /></button>
-                </div>
-                <div className="flex overflow-x-auto gap-3 pb-3 snap-x custom-scrollbar">
-                  {resolvedItems.map((item: any) => (
-                    <div key={item.id} className="snap-start shrink-0">
-                      {/* 🚨 FIX: onInitialAdd passed here too! */}
-                      <UltraCompactItemCard
-                        item={item} cart={cart} addToCart={addToCart} onInitialAdd={onInitialAdd} removeFromCart={removeFromCart}
-                        getDisplayPrice={getDisplayPrice} getOriginalCrossedOutPrice={getOriginalCrossedOutPrice} themePrimary={themePrimary}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
         </div>
       )}
 
