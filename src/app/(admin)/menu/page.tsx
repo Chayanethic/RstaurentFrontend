@@ -9,7 +9,7 @@ import toast from "react-hot-toast";
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
 
 type MenuItem = { id: string; name: string; price: number; description: string | null; categoryId: string; imageUrl: string | null; isVeg: boolean; isAvailable: boolean; };
-type Category = { id: string; name: string; };
+type Category = { id: string; name: string; imageUrl?: string; };
 
 export default function EnterpriseMenuManager() {
   const router = useRouter();
@@ -35,6 +35,7 @@ export default function EnterpriseMenuManager() {
 
   const [formData, setFormData] = useState({ name: "", price: "", description: "", categoryId: "", imageUrl: "", isVeg: true, isAvailable: true });
   const [categoryName, setCategoryName] = useState("");
+  const [categoryImageUrl, setCategoryImageUrl] = useState(""); // 🚨 NEW: Category image URL state
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // 🚨 ASSET LIBRARY STATE
@@ -119,9 +120,11 @@ export default function EnterpriseMenuManager() {
     if (category) {
       setEditingCategory(category);
       setCategoryName(category.name);
+      setCategoryImageUrl(category.imageUrl || ""); // 🚨 NEW: pre-fill image URL when editing
     } else {
       setEditingCategory(null);
       setCategoryName("");
+      setCategoryImageUrl(""); // 🚨 NEW: reset image URL for new category
     }
     setCategoryModalOpen(true);
   };
@@ -162,7 +165,7 @@ export default function EnterpriseMenuManager() {
     }
   };
 
-  // 🚨 UPDATED: Handle Both Create & Edit Category
+  // 🚨 UPDATED: Handle Both Create & Edit Category (now includes imageUrl)
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!realHotelId) return;
@@ -172,16 +175,16 @@ export default function EnterpriseMenuManager() {
       if (editingCategory) {
         const res = await fetch(`${BACKEND_URL}/api/categories/${editingCategory.id}`, {
           method: "PUT", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: categoryName }),
+          body: JSON.stringify({ name: categoryName, imageUrl: categoryImageUrl }), // 🚨 NEW: send imageUrl on update
         });
         if (!res.ok) throw new Error();
         
-        setCategories(prev => prev.map(c => c.id === editingCategory.id ? { ...c, name: categoryName } : c));
+        setCategories(prev => prev.map(c => c.id === editingCategory.id ? { ...c, name: categoryName, imageUrl: categoryImageUrl } : c)); // 🚨 NEW: update imageUrl in local state
         toast.success("Category updated!");
       } else {
         const res = await fetch(`${BACKEND_URL}/api/categories`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: categoryName, hotelId: realHotelId }),
+          body: JSON.stringify({ name: categoryName, imageUrl: categoryImageUrl, hotelId: realHotelId }), // 🚨 NEW: send imageUrl on create
         });
         if (!res.ok) throw new Error();
         const newCategory = await res.json();
@@ -191,6 +194,7 @@ export default function EnterpriseMenuManager() {
         toast.success("Category created!");
       }
       setCategoryName("");
+      setCategoryImageUrl(""); // 🚨 NEW: reset image URL after save
       setCategoryModalOpen(false);
     } catch (error) {
       toast.error(editingCategory ? "Failed to update category." : "Failed to create category."); 
@@ -248,6 +252,7 @@ export default function EnterpriseMenuManager() {
 
   // 🚨 ASSET LIBRARY LOGIC
   const openAssetLibrary = async () => {
+    setAssetLibraryTarget("item"); // 🚨 NEW: mark target as item
     setIsAssetLibraryOpen(true);
     if (globalAssets.length === 0) {
       setIsLoadingAssets(true);
@@ -265,6 +270,36 @@ export default function EnterpriseMenuManager() {
 
   const selectAsset = (url: string) => {
     setFormData({ ...formData, imageUrl: url });
+    setIsAssetLibraryOpen(false);
+    toast.success("Image selected from library!");
+  };
+
+  // 🚨 NEW: Track whether asset library was opened for category or item
+  const [assetLibraryTarget, setAssetLibraryTarget] = useState<"item" | "category">("item");
+
+  const openAssetLibraryForCategory = async () => {
+    setAssetLibraryTarget("category");
+    setIsAssetLibraryOpen(true);
+    if (globalAssets.length === 0) {
+      setIsLoadingAssets(true);
+      try {
+        const res = await fetch(`${BACKEND_URL}/api/assets`);
+        const json = await res.json();
+        if (res.ok) setGlobalAssets(json.assets || []);
+      } catch (error) {
+        toast.error("Failed to connect to Global Library");
+      } finally {
+        setIsLoadingAssets(false);
+      }
+    }
+  };
+
+  const handleAssetSelect = (url: string) => {
+    if (assetLibraryTarget === "category") {
+      setCategoryImageUrl(url); // 🚨 NEW: Set category image
+    } else {
+      setFormData({ ...formData, imageUrl: url });
+    }
     setIsAssetLibraryOpen(false);
     toast.success("Image selected from library!");
   };
@@ -347,11 +382,23 @@ export default function EnterpriseMenuManager() {
                   onClick={() => handleCategoryClick(category.id)}
                   className={`group flex items-center justify-between p-2 sm:p-2.5 md:p-3 rounded-xl cursor-pointer transition-all shrink-0 md:shrink border ${activeCategoryId === category.id ? 'bg-emerald-100/80 border-emerald-300 shadow-sm' : 'bg-[#f9fdfa] border-emerald-50 hover:bg-emerald-50/50 hover:border-emerald-100'}`}
                 >
-                  <span className={`font-extrabold text-[11px] sm:text-[13px] md:text-[15px] tracking-wide whitespace-nowrap md:whitespace-normal pr-2 ${activeCategoryId === category.id ? 'text-emerald-950' : 'text-emerald-800/70 group-hover:text-emerald-900'}`}>
-                    {category.name}
-                  </span>
+                  {/* 🚨 NEW: Category image circle or fallback letter */}
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className={`w-7 h-7 rounded-full overflow-hidden shrink-0 border ${activeCategoryId === category.id ? 'border-emerald-400' : 'border-emerald-100'}`}>
+                      {category.imageUrl ? (
+                        <img src={category.imageUrl} alt={category.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className={`w-full h-full flex items-center justify-center font-black text-[11px] ${activeCategoryId === category.id ? 'bg-emerald-500 text-white' : 'bg-emerald-100 text-emerald-600'}`}>
+                          {category.name.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
+                    <span className={`font-extrabold text-[11px] sm:text-[13px] md:text-[15px] tracking-wide whitespace-nowrap md:whitespace-normal truncate ${activeCategoryId === category.id ? 'text-emerald-950' : 'text-emerald-800/70 group-hover:text-emerald-900'}`}>
+                      {category.name}
+                    </span>
+                  </div>
                   {/* 🚨 ADDED EDIT PENCIL TO CATEGORY LIST */}
-                  <div className="flex items-center gap-1 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-1 sm:opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
                     <button 
                       onClick={(e) => { e.stopPropagation(); openCategoryModal(category); }}
                       className="p-1.5 text-emerald-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md"
@@ -469,6 +516,28 @@ export default function EnterpriseMenuManager() {
                 <label className="block text-[10px] font-black text-emerald-700/60 uppercase mb-1.5">Category Name</label>
                 <input required type="text" placeholder="e.g., Main Course" value={categoryName} onChange={e => setCategoryName(e.target.value)} className="w-full px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-950 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors font-bold text-xs sm:text-sm shadow-inner" />
               </div>
+
+              {/* 🚨 NEW: Category Image URL field */}
+              <div>
+                <div className="flex justify-between items-end mb-1.5">
+                  <label className="block text-[10px] font-black text-emerald-700/60 uppercase">Category Image (Optional)</label>
+                  <button type="button" onClick={openAssetLibraryForCategory} className="text-[8px] sm:text-[9px] font-black text-emerald-700 bg-emerald-100 hover:bg-emerald-200 px-1.5 sm:px-2 py-1 rounded flex items-center gap-1 transition-colors shadow-sm">
+                    <Library size={10}/> Browse Library
+                  </button>
+                </div>
+                <div className="flex gap-2 items-center">
+                  {/* Image Preview */}
+                  <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-emerald-100 bg-emerald-50 shrink-0 flex items-center justify-center">
+                    {categoryImageUrl ? (
+                      <img src={categoryImageUrl} alt="preview" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                    ) : (
+                      <ImageIcon size={16} className="text-emerald-200" />
+                    )}
+                  </div>
+                  <input type="url" placeholder="https://example.com/image.jpg" value={categoryImageUrl} onChange={e => setCategoryImageUrl(e.target.value)} className="flex-1 px-3 py-2 border-2 border-emerald-100 rounded-lg bg-[#f9fdfa] text-emerald-800 focus:bg-white focus:border-emerald-500 focus:outline-none transition-colors text-[9px] sm:text-[10px] font-mono shadow-inner" />
+                </div>
+              </div>
+
               <button type="submit" disabled={isSubmitting} className="w-full py-2.5 sm:py-3 bg-emerald-950 text-white rounded-lg font-black hover:bg-black mt-2 transition-transform active:scale-95 shadow-md disabled:opacity-50 uppercase tracking-widest text-[10px] sm:text-xs">
                 {isSubmitting ? "Saving..." : (editingCategory ? "Update Category ✓" : "Create Category ✓")}
               </button>
@@ -595,7 +664,7 @@ export default function EnterpriseMenuManager() {
                     {filteredAssets.map(asset => (
                       <div 
                         key={asset.id} 
-                        onClick={() => selectAsset(asset.imageUrl)}
+                        onClick={() => handleAssetSelect(asset.imageUrl)}
                         className="group bg-white border border-emerald-100 rounded-lg overflow-hidden cursor-pointer hover:border-emerald-400 flex flex-col shadow-sm"
                       >
                         <div className="aspect-square w-full bg-emerald-50 relative overflow-hidden">

@@ -16,6 +16,7 @@ import BundleCollection from "./components/BundleCollection";
 import CollectionBox from "./components/CollectionBox";
 import FooterBanner from "./components/FooterBanner";
 import Profile from "./components/Profile";
+import HorizontalCategory from "./components/HorizontalCategory";
 
 const findPerfectMatch = (addedItem: any, filteredUpsellCampaigns: any[]) => {
   return filteredUpsellCampaigns?.find((c: any) => c.type === 'PAIRING' && c.triggerItemId === addedItem.id);
@@ -250,24 +251,12 @@ export default function MenuScreen({
             {activeTab === "MENU" ? (
               <>
                 {!searchQuery && (
-                  <div className="px-3 bg-white pt-3 pb-2 border-b border-slate-100 shadow-sm relative z-10 mt-1">
-                    <div className="flex overflow-x-auto gap-3 pb-2 pt-1 snap-x custom-scrollbar items-start">
-                      <button onClick={() => setShowCategorySidebar(true)} className="snap-start shrink-0 flex flex-col items-center gap-1.5 group">
-                        <div className="w-14 h-14 rounded-full overflow-hidden border border-slate-200 bg-slate-50 flex items-center justify-center shadow-sm group-active:scale-95 transition-transform">
-                          <Grid size={20} className="text-slate-500" />
-                        </div>
-                        <span className="text-[10px] font-black text-slate-800 leading-tight">See All</span>
-                      </button>
-                      {categories.map((c: any) => (
-                        <button key={c.id} onClick={() => setActiveCategoryId(c.id)} className="snap-start shrink-0 flex flex-col items-center gap-1.5 group">
-                          <div className={`w-14 h-14 rounded-full overflow-hidden border-2 ${activeCategoryId === c.id ? 'border-emerald-500 shadow-md p-0.5' : 'border-slate-200 bg-slate-50 shadow-sm'} group-active:scale-95 transition-transform`}>
-                            {c.imageUrl ? <img src={c.imageUrl} className="w-full h-full object-cover rounded-full" /> : <div className="w-full h-full flex items-center justify-center text-slate-300 font-black text-lg rounded-full">{c.name.charAt(0)}</div>}
-                          </div>
-                          <span className={`text-[10px] text-center leading-tight truncate w-14 font-bold ${activeCategoryId === c.id ? 'text-emerald-700 font-black' : 'text-slate-700'}`}>{c.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <HorizontalCategory
+                    categories={categories}
+                    activeCategoryId={activeCategoryId}
+                    setActiveCategoryId={setActiveCategoryId}
+                    setShowCategorySidebar={setShowCategorySidebar}
+                  />
                 )}
 
                 {/* ACTIVE CATEGORY HORIZONTAL STRIP */}
