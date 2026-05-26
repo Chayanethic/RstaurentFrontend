@@ -2,12 +2,12 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
-import { X, Plus, Link as LinkIcon, Wand2, PackageOpen, Trash2, CheckCircle2, Search, ShoppingCart, Tag, Zap, ChevronDown, ChevronUp, Info, Percent, AlertTriangle, Loader2, ArrowRight, Lightbulb, TrendingUp, Image as ImageIcon, LayoutTemplate, Type, Grid2X2 } from "lucide-react";
+import { X, Plus, Link as LinkIcon, Wand2, PackageOpen, Trash2, CheckCircle2, Search, ShoppingCart, Tag, Zap, ChevronDown, ChevronUp, Info, Percent, AlertTriangle, Loader2, ArrowRight, Lightbulb, TrendingUp, Image as ImageIcon, LayoutTemplate, Type, Grid2X2, Layers, BellRing, Clock, PlusCircle } from "lucide-react";
 import toast from "react-hot-toast";
 
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
 
-type EngineType = "PAIRING" | "COLLECTION" | "CART_VALUE" | "SMART_BUNDLE";
+type EngineType = "PAIRING" | "COLLECTION" | "CART_VALUE" | "SMART_BUNDLE" | "NESTED_COLLECTION" | "WELCOME_POPUP";
 type CollectionPos = "TOP" | "TEXT" | "BOTTOM";
 
 interface SelectedItem {
@@ -19,13 +19,19 @@ interface SelectedItem {
   overridePrice?: number | string; 
 }
 
+interface SubCategory {
+  id: string;
+  name: string;
+  imageUrl: string;
+  items: SelectedItem[];
+}
+
 export default function UpsellEnginePage() {
   const [hotelId, setHotelId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<EngineType>("COLLECTION");
   const [campaigns, setCampaigns] = useState<any[]>([]);
   
-  // 🚨 PAGINATION STATE FOR RULE CARDS
   const [visibleCampaignsCount, setVisibleCampaignsCount] = useState(6);
 
   const [menuCategories, setMenuCategories] = useState<any[]>([]);
@@ -37,6 +43,11 @@ export default function UpsellEnginePage() {
   const [title, setTitle] = useState("");
   const [imageUrl, setImageUrl] = useState(""); 
   const [selectedItems, setSelectedItems] = useState<SelectedItem[]>([]);
+
+  // NEW FEATURE STATES
+  const [popupDelay, setPopupDelay] = useState<string>("0");
+  const [nestedSubcats, setNestedSubcats] = useState<SubCategory[]>([{ id: `sub-${Date.now()}`, name: '', imageUrl: '', items: [] }]);
+  const [activeSubcatId, setActiveSubcatId] = useState<string>('');
 
   const [collectionPosition, setCollectionPosition] = useState<CollectionPos>("TOP");
   const [collectionData, setCollectionData] = useState<Record<CollectionPos, { title: string, imageUrl: string, items: SelectedItem[] }>>({
@@ -58,14 +69,22 @@ export default function UpsellEnginePage() {
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
 
-  const activeItems = activeTab === "COLLECTION" ? collectionData[collectionPosition].items : selectedItems;
+  const activeItems = activeTab === "COLLECTION" ? collectionData[collectionPosition].items : 
+                      activeTab === "NESTED_COLLECTION" ? (nestedSubcats.find(s => s.id === activeSubcatId)?.items || []) : 
+                      selectedItems;
+
   const activeTitle = activeTab === "COLLECTION" ? collectionData[collectionPosition].title : title;
   const activeImage = activeTab === "COLLECTION" ? collectionData[collectionPosition].imageUrl : imageUrl;
 
-  // Reset pagination when tab changes
   useEffect(() => {
     setVisibleCampaignsCount(6);
   }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab === "NESTED_COLLECTION" && nestedSubcats.length > 0 && !activeSubcatId) {
+      setActiveSubcatId(nestedSubcats[0].id);
+    }
+  }, [activeTab, nestedSubcats, activeSubcatId]);
 
   useEffect(() => {
     const initPage = async () => {
@@ -129,6 +148,15 @@ export default function UpsellEnginePage() {
             : [...current.items, { id: item.id, name: item.name, price: item.price, quantity: 1, tag: "", overridePrice: "" }];
         return { ...prev, [collectionPosition]: { ...current, items: newItems } };
       });
+    } else if (activeTab === "NESTED_COLLECTION") {
+      setNestedSubcats(prev => prev.map(sub => {
+        if (sub.id === activeSubcatId) {
+          const exists = sub.items.find((i:any) => i.id === item.id);
+          const newItems = exists ? sub.items.filter((i:any) => i.id !== item.id) : [...sub.items, { id: item.id, name: item.name, price: item.price, quantity: 1, tag: "", overridePrice: "" }];
+          return { ...sub, items: newItems };
+        }
+        return sub;
+      }));
     } else {
       setSelectedItems(prev => {
         const exists = prev.find(i => i.id === item.id);
@@ -145,6 +173,14 @@ export default function UpsellEnginePage() {
         const newItems = current.items.map(item => item.id === id ? { ...item, [field]: value } : item);
         return { ...prev, [collectionPosition]: { ...current, items: newItems } };
       });
+    } else if (activeTab === "NESTED_COLLECTION") {
+      setNestedSubcats(prev => prev.map(sub => {
+        if (sub.id === activeSubcatId) {
+          const newItems = sub.items.map((i:any) => i.id === id ? { ...i, [field]: value } : i);
+          return { ...sub, items: newItems };
+        }
+        return sub;
+      }));
     } else {
       setSelectedItems(prev => prev.map(item => item.id === id ? { ...item, [field]: value } : item));
     }
@@ -166,6 +202,21 @@ export default function UpsellEnginePage() {
     }
   };
 
+  // Add & Remove Subcategories
+  const handleAddSubcategory = () => {
+    const newId = `sub-${Date.now()}`;
+    setNestedSubcats(prev => [...prev, { id: newId, name: "", imageUrl: "", items: [] }]);
+    setActiveSubcatId(newId);
+  };
+  const handleRemoveSubcategory = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setNestedSubcats(prev => {
+      const filtered = prev.filter(s => s.id !== id);
+      if (activeSubcatId === id) setActiveSubcatId(filtered[0]?.id || "");
+      return filtered;
+    });
+  };
+
   useEffect(() => {
     const query = searchQuery.trim();
     if (query.length < 3) {
@@ -183,13 +234,20 @@ export default function UpsellEnginePage() {
   }, [searchQuery, hotelId]);
 
   const handleSaveCampaign = async () => {
-    if (activeItems.length === 0) return toast.error("Please select at least one item from the menu.");
+    if (activeTab === "NESTED_COLLECTION") {
+      let allItemsCount = 0;
+      nestedSubcats.forEach(s => allItemsCount += s.items.length);
+      if (allItemsCount === 0) return toast.error("Please add items to at least one subcategory.");
+      if (nestedSubcats.some(s => !s.name.trim())) return toast.error("All subcategories must have a name.");
+    } else {
+      if (activeItems.length === 0) return toast.error("Please select at least one item from the menu.");
+    }
     
     let finalTitle = activeTitle.trim();
     if (!finalTitle) {
       if (activeTab === "PAIRING") finalTitle = "Perfect Match!";
       else if (activeTab === "CART_VALUE") finalTitle = "Special Offer Unlocked!";
-      else return toast.error("A Title is required for Collections and Bundles.");
+      else return toast.error("A Title is required.");
     }
 
     if (activeTab === "COLLECTION" && (collectionPosition === "TOP" || collectionPosition === "BOTTOM") && !activeImage.trim()) {
@@ -213,19 +271,19 @@ export default function UpsellEnginePage() {
 
     if (activeTab === "COLLECTION") {
       activeItems.forEach(i => { if (i.tag) itemTags[i.id] = i.tag; });
-      // 🚨 FIX: Save the collection Position inside itemTags so we don't need a DB migration!
       itemTags['__collectionPosition'] = collectionPosition; 
     }
 
     const safeOfferIds = offerIds.length > 0 ? JSON.stringify(offerIds) : "[]";
     const safeItemTags = Object.keys(itemTags).length > 0 ? JSON.stringify(itemTags) : "{}";
     const safeBundleItems = bundleItems.length > 0 ? JSON.stringify(bundleItems) : "[]";
+    const safeSubcategories = activeTab === "NESTED_COLLECTION" ? JSON.stringify(nestedSubcats) : "[]";
 
     const payload = {
       hotelId,
       type: activeTab,
       title: finalTitle,
-      imageUrl: ((activeTab === "COLLECTION" && collectionPosition !== "TEXT") || activeTab === "SMART_BUNDLE") ? activeImage.trim() : "", 
+      imageUrl: ((activeTab === "COLLECTION" && collectionPosition !== "TEXT") || activeTab === "SMART_BUNDLE" || activeTab === "NESTED_COLLECTION") ? activeImage.trim() : "", 
       collectionPosition: activeTab === "COLLECTION" ? collectionPosition : "", 
       triggerItemId: activeTab === "PAIRING" ? triggerItem?.id : null,
       offerItemIds: safeOfferIds,
@@ -234,6 +292,8 @@ export default function UpsellEnginePage() {
       cartDiscountPercent: parseFloat(cartDiscountPercent) || 0, 
       discountedPrice: parseFloat(discountedPrice) || 0, 
       bundleItems: safeBundleItems, 
+      subcategories: safeSubcategories,
+      popupDelay: parseInt(popupDelay) || 0,
       isActive: true
     };
 
@@ -247,7 +307,7 @@ export default function UpsellEnginePage() {
         resetForm();
         fetchCampaigns(hotelId!);
       } else {
-        toast.error("Failed to save to database. Please check your backend.");
+        toast.error("Failed to save to database.");
       }
     } catch (e) { toast.error("Network Error."); } finally { setIsSaving(false); }
   };
@@ -255,6 +315,10 @@ export default function UpsellEnginePage() {
   const resetForm = () => {
     setTitle(""); setImageUrl(""); setTriggerItem(null); setSelectedItems([]); setSearchQuery(""); 
     setCartThreshold(""); setDiscountedPrice(""); setCartDiscountPercent(""); setCollectionPosition("TOP");
+    setPopupDelay("0");
+    const newSubId = `sub-${Date.now()}`;
+    setNestedSubcats([{ id: newSubId, name: '', imageUrl: '', items: [] }]);
+    setActiveSubcatId(newSubId);
     setCollectionData({
       TOP: { title: "", imageUrl: "", items: [] },
       TEXT: { title: "", imageUrl: "", items: [] },
@@ -284,41 +348,15 @@ export default function UpsellEnginePage() {
 
   const actualBundleTotal = activeItems.reduce((sum, item) => sum + (item.price * (item.quantity || 1)), 0);
 
-  const getBundleOriginalPrice = (parsedBundle: any[]) => {
-    let total = 0;
-    parsedBundle.forEach((b: any) => {
-      const itemData = itemMap.get(b.itemId);
-      if (itemData) {
-        total += (itemData.price * (b.quantity || 1));
-      }
-    });
-    return total;
-  };
-
   const tabInfo = {
-    COLLECTION: { 
-      icon: PackageOpen, color: "text-purple-600", bg: "bg-purple-50", border: "border-purple-200", title: "Curated Collections", 
-      desc: "Create Top Banners, Text Rows (Picks for you), or Bottom Boxes.",
-      profit: "Makes decision-making easier for customers, increasing conversion rates by 12%."
-    },
-    PAIRING: { 
-      icon: LinkIcon, color: "text-blue-600", bg: "bg-blue-50", border: "border-blue-200", title: "Smart Pairings", 
-      desc: "Trigger a popup when a specific item is added to the cart (e.g., Buy Biryani -> Suggest Raita).",
-      profit: "The ultimate 'Tinder for Food'. Boosts Average Order Value (AOV) by 15-20%."
-    },
-    CART_VALUE: { 
-      icon: ShoppingCart, color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-200", title: "Cart Drops", 
-      desc: "Unlock special discounts when a customer spends a certain amount (e.g., Spend ₹999 -> Get Coke for ₹5).",
-      profit: "Psychologically pushes customers to add 'just one more item' to unlock the deal."
-    },
-    SMART_BUNDLE: { 
-      icon: Zap, color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", title: "Smart Bundles", 
-      desc: "Sell in volume! Group items (e.g., 4x Biryani) and offer a bulk discount.",
-      profit: "Perfect for families and parties. Liquidates inventory faster while keeping margins high."
-    }
+    COLLECTION: { icon: PackageOpen, color: "text-purple-600", bg: "bg-purple-50", border: "border-purple-200", title: "Standard Collections", desc: "Create Top Banners, Text Rows, or Bottom Boxes.", profit: "Increases conversions by organizing menu items." },
+    NESTED_COLLECTION: { icon: Layers, color: "text-indigo-600", bg: "bg-indigo-50", border: "border-indigo-200", title: "Nested Categories", desc: "Create a Parent Category (e.g. Indian) holding Subcategories (e.g. Rice, Fish).", profit: "Perfect for massive menus. Drastically reduces customer scrolling fatigue." },
+    WELCOME_POPUP: { icon: BellRing, color: "text-pink-600", bg: "bg-pink-50", border: "border-pink-200", title: "Welcome Popups", desc: "Trigger a recommendation popup X seconds after the user opens the menu.", profit: "The ultimate psychological hook for high-margin specials." },
+    PAIRING: { icon: LinkIcon, color: "text-blue-600", bg: "bg-blue-50", border: "border-blue-200", title: "Smart Pairings", desc: "Suggest an item when a specific trigger is added (Buy Burger -> Suggest Cola).", profit: "Boosts Average Order Value (AOV) by 15-20%." },
+    CART_VALUE: { icon: ShoppingCart, color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-200", title: "Cart Drops", desc: "Unlock special discounts when a customer spends a certain amount.", profit: "Pushes customers to add 'just one more item' to unlock the deal." },
+    SMART_BUNDLE: { icon: Zap, color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-200", title: "Smart Bundles", desc: "Group items and offer a bulk discount.", profit: "Liquidates inventory faster while keeping margins high." }
   };
 
-  // 🚨 Pagination Logic for Grid
   const tabCampaigns = campaigns.filter(c => c.type === activeTab);
   const visibleCampaigns = tabCampaigns.slice(0, visibleCampaignsCount);
   const hasMoreCampaigns = tabCampaigns.length > visibleCampaignsCount;
@@ -356,19 +394,13 @@ export default function UpsellEnginePage() {
         </div>
 
         {/* TAB SWITCHER */}
-        <div className="flex flex-wrap gap-2 mb-6 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm w-full md:w-fit overflow-x-auto custom-scrollbar animate-fade-in">
-          <button onClick={() => setActiveTab("COLLECTION")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "COLLECTION" ? 'bg-purple-100 text-purple-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <PackageOpen size={16}/> Collections
-          </button>
-          <button onClick={() => setActiveTab("PAIRING")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "PAIRING" ? 'bg-blue-100 text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <LinkIcon size={16}/> Pairings
-          </button>
-          <button onClick={() => setActiveTab("CART_VALUE")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "CART_VALUE" ? 'bg-emerald-100 text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <ShoppingCart size={16}/> Cart Drops
-          </button>
-          <button onClick={() => setActiveTab("SMART_BUNDLE")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "SMART_BUNDLE" ? 'bg-amber-100 text-amber-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}>
-            <Zap size={16}/> Bundles
-          </button>
+        <div className="flex gap-2 mb-6 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm w-full md:w-fit overflow-x-auto custom-scrollbar animate-fade-in">
+          <button onClick={() => setActiveTab("COLLECTION")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "COLLECTION" ? 'bg-purple-100 text-purple-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><PackageOpen size={16}/> Collections</button>
+          <button onClick={() => setActiveTab("NESTED_COLLECTION")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "NESTED_COLLECTION" ? 'bg-indigo-100 text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><Layers size={16}/> Subcategories</button>
+          <button onClick={() => setActiveTab("WELCOME_POPUP")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "WELCOME_POPUP" ? 'bg-pink-100 text-pink-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><BellRing size={16}/> Popups</button>
+          <button onClick={() => setActiveTab("PAIRING")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "PAIRING" ? 'bg-blue-100 text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><LinkIcon size={16}/> Pairings</button>
+          <button onClick={() => setActiveTab("CART_VALUE")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "CART_VALUE" ? 'bg-emerald-100 text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><ShoppingCart size={16}/> Cart Drops</button>
+          <button onClick={() => setActiveTab("SMART_BUNDLE")} className={`px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-2 whitespace-nowrap ${activeTab === "SMART_BUNDLE" ? 'bg-amber-100 text-amber-700 shadow-sm' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-50'}`}><Zap size={16}/> Bundles</button>
         </div>
 
         {/* THE PROFIT PLAYBOOK */}
@@ -395,17 +427,15 @@ export default function UpsellEnginePage() {
             const parsedTags = JSON.parse(camp.itemTags || "{}");
             const triggerItemName = itemMap.get(camp.triggerItemId)?.name || "Deleted Item";
             
-            // 🚨 FIX: Extract collection position safely from itemTags if DB column is missing
             const colPos = camp.collectionPosition || parsedTags['__collectionPosition'] || "TOP";
             const isTop = colPos === "TOP";
             const isText = colPos === "TEXT";
-            const isBottom = colPos === "BOTTOM";
             
             return (
               <div key={camp.id} className="bg-white rounded-[1.25rem] shadow-sm border border-slate-200 hover:shadow-xl hover:border-emerald-200 transition-all relative overflow-hidden flex flex-col group">
                 
                 {/* Image Rendering */}
-                {camp.imageUrl && (activeTab === "SMART_BUNDLE" || (activeTab === "COLLECTION" && !isText)) && (
+                {camp.imageUrl && (activeTab === "SMART_BUNDLE" || activeTab === "NESTED_COLLECTION" || activeTab === "WELCOME_POPUP" || (activeTab === "COLLECTION" && !isText)) && (
                   <div className="w-full h-28 bg-slate-100 relative shrink-0 border-b border-slate-100">
                      <img src={camp.imageUrl} alt={camp.title} className="w-full h-full object-cover" />
                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
@@ -440,6 +470,24 @@ export default function UpsellEnginePage() {
                   {/* Rule Details Container */}
                   <div className="bg-slate-50 rounded-xl p-3 border border-slate-100 mb-4 relative z-10 flex-1 shadow-inner flex flex-col">
                     
+                    {camp.type === "WELCOME_POPUP" && (
+                      <div className="mb-2 pb-2 border-b border-slate-200 shrink-0">
+                        <span className="text-[8px] font-black uppercase tracking-widest text-pink-500 flex items-center gap-1 mb-1">
+                          <Clock size={10}/> Delay Config:
+                        </span>
+                        <p className="text-xs font-black text-slate-800 line-clamp-1">Triggers after {camp.popupDelay}s</p>
+                      </div>
+                    )}
+
+                    {camp.type === "NESTED_COLLECTION" && (
+                      <div className="mb-2 pb-2 border-b border-slate-200 shrink-0">
+                        <span className="text-[8px] font-black uppercase tracking-widest text-indigo-500 flex items-center gap-1 mb-1">
+                          <Layers size={10}/> Contains:
+                        </span>
+                        <p className="text-xs font-black text-slate-800 line-clamp-1">{JSON.parse(camp.subcategories || "[]").length} Subcategories</p>
+                      </div>
+                    )}
+
                     {camp.type === "PAIRING" && (
                       <div className="mb-2 pb-2 border-b border-slate-200 shrink-0">
                         <span className="text-[8px] font-black uppercase tracking-widest text-blue-500 flex items-center gap-1 mb-1">
@@ -463,35 +511,46 @@ export default function UpsellEnginePage() {
                     )}
 
                     <span className="text-[8px] font-black uppercase tracking-widest text-slate-400 mb-1.5 flex items-center gap-1 shrink-0">
-                      <PackageOpen size={10}/> {camp.type === "PAIRING" ? "Then Suggest:" : "Items in this Rule:"}
+                      <PackageOpen size={10}/> {camp.type === "PAIRING" ? "Then Suggest:" : "Items Attached:"}
                     </span>
                     
-                    {/* 🚨 FIX: Inner Scrollable Area so ALL items are visible without making the card huge! */}
                     <div className="space-y-1.5 mt-1 max-h-[100px] overflow-y-auto custom-scrollbar pr-1 flex-1">
-                      {parsedBundle.map((b: any, idx: number) => {
-                        const itemData = itemMap.get(b.itemId);
-                        if (!itemData) return null;
-                        return (
-                          <div key={idx} className="flex justify-between items-center bg-white p-1.5 rounded-lg border border-slate-100 shadow-sm">
-                            <div className="flex flex-col flex-1 pr-1 min-w-0">
-                              <span className="text-[9px] font-black text-slate-700 leading-tight truncate">
-                                {b.quantity > 1 && <span className="text-amber-500 mr-1">{b.quantity}x</span>}
-                                {itemData.name}
-                              </span>
-                            </div>
-                            <div className="flex flex-col items-end shrink-0">
-                              {b.overridePrice ? (
-                                <>
-                                  <span className="text-[7px] line-through text-slate-400 font-bold">₹{itemData.price}</span>
-                                  <span className="text-[9px] font-black text-emerald-600">₹{b.overridePrice}</span>
-                                </>
-                              ) : (
-                                <span className="text-[9px] font-bold text-slate-500">₹{itemData.price}</span>
-                              )}
-                            </div>
-                          </div>
-                        )
-                      })}
+                      {/* For nested collections, we just map out the subcategories instead of raw items here to save space */}
+                      {camp.type === "NESTED_COLLECTION" ? (
+                         JSON.parse(camp.subcategories || "[]").map((sub: any, idx: number) => (
+                           <div key={idx} className="flex justify-between items-center bg-white p-1.5 rounded-lg border border-slate-100 shadow-sm">
+                             <div className="flex flex-col flex-1 pr-1 min-w-0">
+                               <span className="text-[9px] font-black text-slate-700 leading-tight truncate">{sub.name}</span>
+                             </div>
+                             <span className="text-[8px] font-bold text-slate-400 shrink-0">{sub.items?.length || 0} Items</span>
+                           </div>
+                         ))
+                      ) : (
+                         parsedBundle.map((b: any, idx: number) => {
+                           const itemData = itemMap.get(b.itemId);
+                           if (!itemData) return null;
+                           return (
+                             <div key={idx} className="flex justify-between items-center bg-white p-1.5 rounded-lg border border-slate-100 shadow-sm">
+                               <div className="flex flex-col flex-1 pr-1 min-w-0">
+                                 <span className="text-[9px] font-black text-slate-700 leading-tight truncate">
+                                   {b.quantity > 1 && <span className="text-amber-500 mr-1">{b.quantity}x</span>}
+                                   {itemData.name}
+                                 </span>
+                               </div>
+                               <div className="flex flex-col items-end shrink-0">
+                                 {b.overridePrice ? (
+                                   <>
+                                     <span className="text-[7px] line-through text-slate-400 font-bold">₹{itemData.price}</span>
+                                     <span className="text-[9px] font-black text-emerald-600">₹{b.overridePrice}</span>
+                                   </>
+                                 ) : (
+                                   <span className="text-[9px] font-bold text-slate-500">₹{itemData.price}</span>
+                                 )}
+                               </div>
+                             </div>
+                           )
+                         })
+                      )}
                     </div>
 
                     {camp.type === "SMART_BUNDLE" && (
@@ -511,13 +570,9 @@ export default function UpsellEnginePage() {
           })}
         </div>
 
-        {/* 🚨 FIX: "SHOW MORE" PAGINATION BUTTON */}
         {hasMoreCampaigns && (
            <div className="flex justify-center mt-8 animate-fade-in">
-             <button 
-                onClick={() => setVisibleCampaignsCount(prev => prev + 6)} 
-                className="bg-white border border-slate-200 text-slate-600 px-8 py-3 rounded-full text-xs font-black uppercase tracking-widest shadow-sm hover:bg-slate-50 hover:shadow-md transition-all flex items-center gap-2"
-             >
+             <button onClick={() => setVisibleCampaignsCount(prev => prev + 6)} className="bg-white border border-slate-200 text-slate-600 px-8 py-3 rounded-full text-xs font-black uppercase tracking-widest shadow-sm hover:bg-slate-50 hover:shadow-md transition-all flex items-center gap-2">
                 Show More <ChevronDown size={16}/>
              </button>
            </div>
@@ -549,7 +604,6 @@ export default function UpsellEnginePage() {
              <p className="text-sm font-medium text-slate-500 mb-6">
                Are you sure you want to remove <span className="font-bold text-slate-800">"{deleteModal.title}"</span>? This will instantly remove it from the customer menu.
              </p>
-             
              <div className="flex gap-3 w-full">
                <button disabled={isDeleting} onClick={() => setDeleteModal({isOpen: false, id: "", title: ""})} className="flex-1 py-3.5 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-slate-200 transition-colors disabled:opacity-50">Cancel</button>
                <button disabled={isDeleting} onClick={confirmDelete} className="flex-1 py-3.5 bg-rose-500 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-rose-600 shadow-lg shadow-rose-500/30 transition-all disabled:opacity-50 flex justify-center items-center gap-2">
@@ -587,24 +641,22 @@ export default function UpsellEnginePage() {
                     <label className="block text-[10px] font-black uppercase tracking-widest text-purple-800 mb-3">Where should this appear?</label>
                     <div className="flex gap-2">
                        <button onClick={() => setCollectionPosition("TOP")} className={`flex-1 py-3 px-1 rounded-xl border flex flex-col items-center text-center gap-1.5 transition-all ${collectionPosition === "TOP" ? 'bg-purple-600 text-white shadow-md border-purple-700' : 'bg-white text-slate-500 hover:border-purple-300'}`}>
-                         <LayoutTemplate size={18} /> 
-                         <span className="text-[9px] font-black uppercase tracking-widest leading-none">Top<br/>Banner</span>
+                         <LayoutTemplate size={18} /> <span className="text-[9px] font-black uppercase tracking-widest leading-none">Top<br/>Banner</span>
                        </button>
                        <button onClick={() => setCollectionPosition("TEXT")} className={`flex-1 py-3 px-1 rounded-xl border flex flex-col items-center text-center gap-1.5 transition-all ${collectionPosition === "TEXT" ? 'bg-purple-600 text-white shadow-md border-purple-700' : 'bg-white text-slate-500 hover:border-purple-300'}`}>
-                         <Type size={18} /> 
-                         <span className="text-[9px] font-black uppercase tracking-widest leading-none">Text Row<br/>(Picks)</span>
+                         <Type size={18} /> <span className="text-[9px] font-black uppercase tracking-widest leading-none">Text Row<br/>(Picks)</span>
                        </button>
                        <button onClick={() => setCollectionPosition("BOTTOM")} className={`flex-1 py-3 px-1 rounded-xl border flex flex-col items-center text-center gap-1.5 transition-all ${collectionPosition === "BOTTOM" ? 'bg-purple-600 text-white shadow-md border-purple-700' : 'bg-white text-slate-500 hover:border-purple-300'}`}>
-                         <Grid2X2 size={18} /> 
-                         <span className="text-[9px] font-black uppercase tracking-widest leading-none">Bottom<br/>Box</span>
+                         <Grid2X2 size={18} /> <span className="text-[9px] font-black uppercase tracking-widest leading-none">Bottom<br/>Box</span>
                        </button>
                     </div>
                   </div>
                 )}
 
-                {((activeTab === "COLLECTION" && collectionPosition !== "TEXT") || activeTab === "SMART_BUNDLE") && (
+                {/* Parent Image Config */}
+                {((activeTab === "COLLECTION" && collectionPosition !== "TEXT") || activeTab === "SMART_BUNDLE" || activeTab === "WELCOME_POPUP" || activeTab === "NESTED_COLLECTION") && (
                   <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 shadow-inner">
-                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Thumbnail Image URL (For Customer App)</label>
+                    <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">Main Cover Image URL</label>
                     <div className="flex items-center gap-3">
                       <div className="w-16 h-16 rounded-xl border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0 shadow-sm">
                         {activeImage ? <img src={activeImage} alt="Preview" className="w-full h-full object-cover"/> : <ImageIcon size={24} className="text-slate-300"/>}
@@ -618,9 +670,62 @@ export default function UpsellEnginePage() {
                   <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-1.5">
                     Customer Facing Title {(activeTab === 'PAIRING' || activeTab === 'CART_VALUE') && <span className="text-slate-300 font-normal lowercase">(Optional)</span>}
                   </label>
-                  <input type="text" placeholder={activeTab === "COLLECTION" ? (collectionPosition === "TEXT" ? "e.g., Today's Picks For You" : "e.g., Bengali Specials") : "e.g., Special Offer!"} value={activeTitle} onChange={(e) => handleTitleChange(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-colors" />
+                  <input type="text" placeholder={activeTab === "COLLECTION" ? (collectionPosition === "TEXT" ? "e.g., Today's Picks For You" : "e.g., Bengali Specials") : activeTab === "NESTED_COLLECTION" ? "e.g., Indian Breads & Rice" : "e.g., Special Offer!"} value={activeTitle} onChange={(e) => handleTitleChange(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-colors" />
                 </div>
 
+                {/* 🚨 WELCOME POPUP CONFIG */}
+                {activeTab === "WELCOME_POPUP" && (
+                   <div className="bg-pink-50/50 p-4 md:p-5 rounded-2xl border border-pink-100 shadow-sm">
+                     <label className="block text-[10px] font-black uppercase tracking-widest text-pink-800 mb-1.5 flex items-center gap-1">
+                       <Clock size={12}/> Delay Timer (Seconds)
+                     </label>
+                     <input type="number" min="0" placeholder="e.g. 5" value={popupDelay} onChange={(e) => setPopupDelay(e.target.value)} className="w-full bg-white border border-pink-200 rounded-xl px-4 py-3 text-sm font-black text-pink-900 shadow-sm focus:outline-none focus:border-pink-500" />
+                     <p className="text-[9px] font-bold text-slate-400 mt-2">Set to 0 to show instantly upon opening. Set to 15 to trigger after 15 seconds of browsing.</p>
+                   </div>
+                )}
+
+                {/* 🚨 NESTED CATEGORY BUILDER */}
+                {activeTab === "NESTED_COLLECTION" && (
+                   <div className="bg-indigo-50/50 p-4 md:p-5 rounded-2xl border border-indigo-100 shadow-sm space-y-4">
+                     <div className="flex justify-between items-center border-b border-indigo-100 pb-2">
+                       <label className="text-[10px] font-black uppercase tracking-widest text-indigo-800">Subcategories Editor</label>
+                       <button onClick={handleAddSubcategory} className="text-[9px] font-black bg-indigo-600 text-white px-3 py-1.5 rounded-lg flex items-center gap-1 hover:bg-indigo-700 active:scale-95"><PlusCircle size={12}/> Add Group</button>
+                     </div>
+                     <div className="space-y-3 max-h-[300px] overflow-y-auto custom-scrollbar pr-1">
+                        {nestedSubcats.map((sub, idx) => (
+                           <div key={sub.id} onClick={() => setActiveSubcatId(sub.id)} className={`p-3 rounded-xl border transition-all cursor-pointer ${activeSubcatId === sub.id ? 'bg-white border-indigo-400 shadow-md ring-2 ring-indigo-100' : 'bg-white/60 border-slate-200 hover:bg-white'}`}>
+                              <div className="flex justify-between items-center mb-3">
+                                 <span className="text-[10px] font-black text-indigo-600 uppercase tracking-widest">Group #{idx + 1}</span>
+                                 {nestedSubcats.length > 1 && <button onClick={(e) => handleRemoveSubcategory(sub.id, e)} className="text-slate-400 hover:text-rose-500"><Trash2 size={12}/></button>}
+                              </div>
+                              <div className="space-y-2">
+                                <input type="text" placeholder="Subcategory Name (e.g. Fish Items)" value={sub.name} onChange={(e) => {
+                                  setNestedSubcats(prev => prev.map(s => s.id === sub.id ? {...s, name: e.target.value} : s));
+                                }} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-400" />
+                                <div className="flex gap-2">
+                                   <div className="w-8 h-8 rounded border border-slate-200 bg-slate-50 shrink-0 overflow-hidden flex items-center justify-center">
+                                      {sub.imageUrl ? <img src={sub.imageUrl} className="w-full h-full object-cover"/> : <ImageIcon size={14} className="text-slate-300"/>}
+                                   </div>
+                                   <input type="text" placeholder="Image URL (Optional)" value={sub.imageUrl} onChange={(e) => {
+                                     setNestedSubcats(prev => prev.map(s => s.id === sub.id ? {...s, imageUrl: e.target.value} : s));
+                                   }} className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-indigo-400" />
+                                </div>
+                              </div>
+                              <div className="mt-3 flex items-center justify-between">
+                                 <span className="text-[9px] font-bold text-slate-500">{sub.items.length} Items Selected</span>
+                                 {activeSubcatId === sub.id ? (
+                                   <span className="text-[9px] font-black text-emerald-600 uppercase tracking-widest flex items-center gap-1"><CheckCircle2 size={12}/> Currently Editing</span>
+                                 ) : (
+                                   <span className="text-[9px] font-bold text-indigo-500 uppercase tracking-widest">Click to edit items</span>
+                                 )}
+                              </div>
+                           </div>
+                        ))}
+                     </div>
+                   </div>
+                )}
+
+                {/* PAIRING TRIGGER SELECTOR */}
                 {activeTab === "PAIRING" && (
                   <div className="bg-blue-50/50 p-4 md:p-5 rounded-2xl border border-blue-100 shadow-sm">
                     <label className="block text-[10px] font-black uppercase tracking-widest text-blue-800 mb-3">If Customer Adds (Trigger Item) ➔</label>
@@ -646,7 +751,6 @@ export default function UpsellEnginePage() {
                       </label>
                       <input type="number" placeholder="e.g., 999" value={cartThreshold} onChange={(e) => setCartThreshold(e.target.value)} className="w-full bg-white border border-emerald-200 rounded-xl px-4 py-3.5 text-sm font-black text-emerald-900 shadow-sm focus:outline-none focus:border-emerald-500" />
                     </div>
-                    
                     <div className="pt-3 border-t border-emerald-100">
                       <label className="block text-[10px] font-black uppercase tracking-widest text-emerald-800 mb-1.5 flex items-center gap-1">
                         <Percent size={12}/> Total Cart Discount % (Optional)
@@ -657,15 +761,17 @@ export default function UpsellEnginePage() {
                   </div>
                 )}
 
+                {/* SELECTED ITEMS DISPLAY (Changes context based on active tab) */}
                 <div className="bg-slate-50 p-4 md:p-5 rounded-2xl border border-slate-100 shadow-inner">
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-3 border-b border-slate-200 pb-2">
-                    {activeTab === "PAIRING" ? "Then Suggest These Items (Upsells)" : "Selected Items Configuration"}
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-3 border-b border-slate-200 pb-2 flex justify-between items-center">
+                    <span>{activeTab === "PAIRING" ? "Then Suggest These Items (Upsells)" : activeTab === "NESTED_COLLECTION" ? "Items in Current Subcategory" : "Selected Items Configuration"}</span>
+                    {activeTab === "NESTED_COLLECTION" && <span className="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">{nestedSubcats.find(s=>s.id===activeSubcatId)?.name || 'Unnamed Group'}</span>}
                   </label>
                   
                   {activeItems.length === 0 ? (
                     <div className="py-8 flex flex-col items-center justify-center text-slate-400">
                        <PackageOpen size={28} className="mb-2 opacity-30"/>
-                       <p className="text-xs font-bold text-center">Select items from the menu <br/><span className="hidden lg:inline">on the right</span><span className="lg:hidden">above</span> to configure them.</p>
+                       <p className="text-xs font-bold text-center">Select items from the menu <br/><span className="hidden lg:inline">on the right</span><span className="lg:hidden">above</span> to add them.</p>
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -680,11 +786,11 @@ export default function UpsellEnginePage() {
                           </div>
                           
                           <div className="flex flex-wrap gap-2">
-                            {activeTab === "COLLECTION" && (
+                            {(activeTab === "COLLECTION" || activeTab === "NESTED_COLLECTION") && (
                               <>
                                 <div className="flex items-center gap-2 flex-1 min-w-[130px]">
                                   <Tag size={12} className="text-slate-400"/>
-                                  <input type="text" placeholder="Tag (e.g., Best Seller)" value={item.tag} onChange={(e) => handleUpdateItemParams(item.id, 'tag', e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-purple-400 focus:bg-white" />
+                                  <input type="text" placeholder="Tag (e.g., Best Seller)" value={item.tag || ""} onChange={(e) => handleUpdateItemParams(item.id, 'tag', e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs font-bold text-slate-700 outline-none focus:border-purple-400 focus:bg-white" />
                                 </div>
                                 <div className="flex items-center gap-2 w-[140px]">
                                   <span className="text-[10px] font-black uppercase text-slate-400">Override: ₹</span>
@@ -733,7 +839,10 @@ export default function UpsellEnginePage() {
               {/* RIGHT SIDE: Menu Browser */}
               <div className="w-full lg:w-[400px] shrink-0 bg-slate-50 flex flex-col overflow-hidden border-b lg:border-b-0 lg:border-l border-slate-200 h-[45vh] lg:h-auto shadow-inner">
                 <div className="p-4 border-b border-slate-200 bg-white shadow-sm z-10">
-                  <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Select Items from Menu</label>
+                  <label className="block text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 flex justify-between items-center">
+                    <span>Select Items from Menu</span>
+                    {activeTab === "NESTED_COLLECTION" && <span className="text-indigo-500 bg-indigo-50 px-2 py-0.5 rounded animate-pulse">Adding to Group</span>}
+                  </label>
                   <div className="relative">
                     <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"/>
                     <input type="text" placeholder="Search menu..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 pl-10 pr-4 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-all shadow-inner" />
@@ -764,7 +873,9 @@ export default function UpsellEnginePage() {
                           {isExpanded && (
                             <div className="p-2 space-y-1.5 bg-white max-h-[350px] overflow-y-auto custom-scrollbar">
                               {filteredItems.map((item: any) => {
-                                const isSelected = activeItems.some(i => i.id === item.id);
+                                const isSelected = activeTab === "NESTED_COLLECTION" 
+                                   ? nestedSubcats.find(s => s.id === activeSubcatId)?.items.some(i => i.id === item.id)
+                                   : activeItems.some(i => i.id === item.id);
                                 const isTrigger = triggerItem?.id === item.id;
                                 
                                 return (
@@ -811,7 +922,7 @@ export default function UpsellEnginePage() {
       )}
 
       <style dangerouslySetInnerHTML={{__html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; } 
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; } 
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; } 
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
         .animate-slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }

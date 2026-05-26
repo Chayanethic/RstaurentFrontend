@@ -27,6 +27,8 @@ export default function SpecialOffers({
   setViewAllModal,
   setModalVisibleCount,
   openCollectionModal,
+  setAppliedCoupon,
+  appliedCoupon,
 }: any) {
   if (searchQuery) return null;
 

@@ -18,6 +18,10 @@ import FooterBanner from "./components/FooterBanner";
 import Profile from "./components/Profile";
 import HorizontalCategory from "./components/HorizontalCategory";
 
+// 🚨 NEW IMPORTS
+import NestedCollection from "./components/NestedCollection";
+import WelcomePopup from "./components/WelcomePopup";
+
 const findPerfectMatch = (addedItem: any, filteredUpsellCampaigns: any[]) => {
   return filteredUpsellCampaigns?.find((c: any) => c.type === 'PAIRING' && c.triggerItemId === addedItem.id);
 };
@@ -143,15 +147,17 @@ export default function MenuScreen({
     setViewAllModal({ isOpen: true, title: campaign.title, items: resolvedItems, icon: iconStr, isLoading: false });
   };
 
-  const { top1, topRemaining, text1, text2, textRemaining, bottomCols, bundleCols } = useMemo(() => {
+  const { top1, topRemaining, text1, text2, textRemaining, bottomCols, bundleCols, nestedCols, popupCols } = useMemo(() => {
     const collections = filteredUpsellCampaigns?.filter((c: any) => c.type === 'COLLECTION') || [];
     const tops = collections.filter((c: any) => { const t = JSON.parse(c.itemTags || "{}"); return c.collectionPosition === "TOP" || t['__collectionPosition'] === "TOP" || (!c.collectionPosition && !t['__collectionPosition']); });
     const texts = collections.filter((c: any) => { const t = JSON.parse(c.itemTags || "{}"); return c.collectionPosition === "TEXT" || t['__collectionPosition'] === "TEXT"; });
     const bottoms = collections.filter((c: any) => { const t = JSON.parse(c.itemTags || "{}"); return c.collectionPosition === "BOTTOM" || t['__collectionPosition'] === "BOTTOM"; });
     const bundles = filteredUpsellCampaigns?.filter((c: any) => c.type === 'SMART_BUNDLE') || [];
+    const nested = filteredUpsellCampaigns?.filter((c: any) => c.type === 'NESTED_COLLECTION') || [];
+    const popups = filteredUpsellCampaigns?.filter((c: any) => c.type === 'WELCOME_POPUP') || [];
 
     return {
-      top1: tops.slice(0, 3), topRemaining: tops.slice(3), text1: texts.slice(0, 1), text2: texts.slice(1, 3), textRemaining: texts.slice(3), bottomCols: bottoms, bundleCols: bundles
+      top1: tops.slice(0, 3), topRemaining: tops.slice(3), text1: texts.slice(0, 1), text2: texts.slice(1, 3), textRemaining: texts.slice(3), bottomCols: bottoms, bundleCols: bundles, nestedCols: nested, popupCols: popups
     };
   }, [filteredUpsellCampaigns]);
 
@@ -175,14 +181,31 @@ export default function MenuScreen({
     return true;
   });
 
-  /* 🚨 VIP DYNAMIC LOGIC FOR MODAL */
   const isSpentBased = marketing?.loyalty?.conditionType === 'SPENT' || marketing?.loyalty?.minSpent > 0;
   const safeGoal = isSpentBased ? (marketing?.loyalty?.minSpent || marketing?.loyalty?.targetSpent || 5000) : (marketing?.loyalty?.minVisits || marketing?.loyalty?.targetVisits || 5);
   const currentValue = isSpentBased ? (customerStats?.streakSpent || 0) : (customerStats?.streakVisits || 0);
   const isGoalMet = currentValue >= safeGoal && currentValue > 0;
 
+  const handleDownloadBill = (order: any) => {
+    const billWindow = window.open('', '_blank');
+    if (!billWindow) { toast.error("Please allow popups to download your bill."); return; }
+    billWindow.document.write(`<html><body style="font-family:sans-serif; text-align:center; padding:20px;"><h2>Receipt #${order.id.substring(order.id.length - 8)}</h2><h3>${hotelInfo?.name || "Restaurant"}</h3><p>Total: Rs.${order.totalAmount}</p><script>window.onload=()=>window.print();</script></body></html>`);
+    billWindow.document.close();
+  };
+
   return (
     <div className="flex flex-col flex-1 overflow-hidden w-full relative animate-fade-in z-10 bg-[#f4f6f8] mx-auto md:max-w-[768px] lg:max-w-none">
+
+      {/* 🚨 WELCOME POPUP INJECTION */}
+      {popupCols.map((campaign: any) => (
+        <WelcomePopup
+          key={campaign.id}
+          campaign={campaign}
+          itemsCache={itemsCache}
+          onInitialAdd={handleInitialAdd}
+          themePrimary={themePrimary}
+        />
+      ))}
 
       {/* Scroll to Top Button */}
       {showScrollTop && !showCategorySidebar && activeTab === "MENU" && (
@@ -224,15 +247,13 @@ export default function MenuScreen({
       {!showCategorySidebar && (
         <div className="flex flex-col flex-1 overflow-hidden w-full relative">
 
-          {/* 🚨 CRITICAL FIX: MenuHeader is now INSIDE the scrollable container! */}
           <div className="flex-1 overflow-y-auto custom-scrollbar pb-[120px] w-full bg-transparent transform-gpu scroll-smooth" onScroll={handleScroll} ref={scrollRef}>
 
-            {/* 🚨 PASSED CUSTOMER STATS HERE FOR HEADER VIP LOGIC */}
             <MenuHeader
               hotelInfo={hotelInfo}
               tableNumber={tableNumber}
               marketing={marketing}
-              customerStats={customerStats} 
+              customerStats={customerStats}
 
               isSearchOpen={isSearchOpen}
               setIsSearchOpen={setIsSearchOpen}
@@ -305,16 +326,60 @@ export default function MenuScreen({
                     <TopCollection upsellCampaigns={top1} openCollectionModal={openCollectionModal} />
                     <TextCollection upsellCampaigns={text1} itemsCache={itemsCache} cart={cart} addToCart={addToCart} onInitialAdd={handleInitialAdd} removeFromCart={removeFromCart} getDisplayPrice={getDisplayPrice} getOriginalCrossedOutPrice={getOriginalCrossedOutPrice} themePrimary={themePrimary} openCollectionModal={openCollectionModal} />
 
-                    {/* 🚨 REMOVED upsellCampaigns={filteredUpsellCampaigns} FROM PROPS TO PREVENT DOUBLE RENDERING TEXT COLLECTIONS */}
+                    {/* 🚨 CRITICAL FIX: RESTORED UPSELL CAMPAIGNS & COUPON PROPS HERE */}
                     <SpecialOffers
                       searchQuery={searchQuery} isEntireMenuFlashDeal={isEntireMenuFlashDeal} marketing={marketing} formatTime={formatTime}
                       filteredSpecials={filteredSpecials} topSpecials={filteredSpecials.slice(0, 4)} hasMoreSpecials={false}
                       flashDealItems={flashDealItems} cart={cart} addToCart={addToCart} onInitialAdd={handleInitialAdd} removeFromCart={removeFromCart}
                       getDisplayPrice={getDisplayPrice} getOriginalCrossedOutPrice={getOriginalCrossedOutPrice} themePrimary={themePrimary}
                       cartSubtotal={cartSubtotal} itemsCache={itemsCache}
+                      upsellCampaigns={filteredUpsellCampaigns}
+                      setAppliedCoupon={setAppliedCoupon}
+                      appliedCoupon={appliedCoupon}
                     />
 
                     <BundleCollection upsellCampaigns={bundleCols} itemsCache={itemsCache} cart={cart} addToCart={addToCart} removeFromCart={removeFromCart} />
+
+                    {/* 🚨 NESTED COLLECTIONS (Horizontal Slider) */}
+                    {nestedCols.length > 0 && (
+                      <div className="bg-white mb-2 pt-4 pb-4 shadow-sm border-y border-slate-100 animate-fade-in">
+
+                        {/* Header */}
+                        <div className="flex items-center justify-between px-3 md:px-4 mb-3.5">
+                          <h2 className="text-[17px] font-black tracking-tight text-slate-900 drop-shadow-sm">
+                            Explore Collections
+                          </h2>
+                        </div>
+
+                        {/* Horizontal Scroll Track */}
+                        <div className="flex overflow-x-auto gap-3.5 px-3 md:px-4 pb-4 snap-x custom-scrollbar items-center">
+
+                          {nestedCols.map((campaign: any) => (
+                            <div
+                              key={campaign.id}
+                              className="snap-start shrink-0"
+                            >
+                              {/* shrink-0 is the magic class that stops the cards from squishing together */}
+                              <NestedCollection
+                                campaign={campaign}
+                                itemsCache={itemsCache}
+                                cart={cart}
+                                addToCart={addToCart}
+                                onInitialAdd={handleInitialAdd}
+                                removeFromCart={removeFromCart}
+                                getDisplayPrice={getDisplayPrice}
+                                getOriginalCrossedOutPrice={getOriginalCrossedOutPrice}
+                                themePrimary={themePrimary}
+                              />
+                            </div>
+                          ))}
+
+                          {/* Spacer at the end so the last card doesn't stick to the right edge of the screen */}
+                          <div className="shrink-0 w-1 pointer-events-none"></div>
+                        </div>
+
+                      </div>
+                    )}
 
                     <TextCollection upsellCampaigns={text2} itemsCache={itemsCache} cart={cart} addToCart={addToCart} onInitialAdd={handleInitialAdd} removeFromCart={removeFromCart} getDisplayPrice={getDisplayPrice} getOriginalCrossedOutPrice={getOriginalCrossedOutPrice} themePrimary={themePrimary} openCollectionModal={openCollectionModal} />
                     <TopCollection upsellCampaigns={topRemaining} openCollectionModal={openCollectionModal} />
@@ -326,7 +391,6 @@ export default function MenuScreen({
 
                 {searchQuery && (
                   <div className="p-3">
-                    {/* Search forces 3 chars */}
                     {searchQuery.trim().length < 3 ? (
                       <div className="w-full flex flex-col items-center justify-center py-16 animate-fade-in px-4 text-center">
                         <div className="relative mb-4">
@@ -545,43 +609,20 @@ export default function MenuScreen({
           </div>
         </div>
       )}
-      
-      {/* 🚨 FIX: Collection Modal Grid Sizing Preserved */}
-      {viewAllModal.isOpen && (
-        <div className="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
-          <div className="bg-white rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl w-full max-w-3xl h-[85vh] sm:h-[80vh] overflow-hidden flex flex-col animate-slide-up relative">
-            <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-white shrink-0 sticky top-0 z-20 shadow-sm">
-              <h2 className="font-black text-[15px] sm:text-base text-slate-900 flex items-center gap-1.5">
-                {viewAllModal.icon} {viewAllModal.title}
-              </h2>
-              <button onClick={() => setViewAllModal({ isOpen: false, title: "", items: [] })} className="w-8 h-8 bg-slate-50 text-slate-500 rounded-full flex items-center justify-center font-black hover:bg-slate-100 border border-slate-200"><X size={16} /></button>
-            </div>
 
-            <div className="flex-1 overflow-y-auto p-3 sm:p-4 custom-scrollbar bg-slate-50/50">
-              {viewAllModal.isLoading ? (
-                <div className="flex flex-col items-center justify-center h-full opacity-50">
-                  <div className="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-                  <p className="text-xs font-black uppercase tracking-widest text-emerald-600">Curating Collection...</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] md:grid-cols-4 gap-2 sm:gap-3 w-full pb-10">
-                  {viewAllModal.items.map((item: any) => (
-                    <SquareItemCard key={item.id} item={item} cart={cart} addToCart={addToCart} onInitialAdd={handleInitialAdd} removeFromCart={removeFromCart} currentPrice={getDisplayPrice(item, false)} originalPrice={getOriginalCrossedOutPrice(item, false)} themePrimary={themePrimary} />
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <CollectionBox
+        viewAllModal={viewAllModal}
+        setViewAllModal={setViewAllModal}
+        cart={cart} addToCart={addToCart} onInitialAdd={handleInitialAdd} removeFromCart={removeFromCart}
+        getDisplayPrice={getDisplayPrice} getOriginalCrossedOutPrice={getOriginalCrossedOutPrice} themePrimary={themePrimary}
+      />
 
-      {/* ZEPTO / ZOMATO STYLE ADVANCED BOTTOM NAV */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-100 pb-safe z-50 w-full shadow-[0_-8px_30px_rgba(0,0,0,0.04)]">
         <div className="flex justify-around items-center px-4 pt-2 pb-1 max-w-md mx-auto">
-          
+
           {/* Menu Tab */}
-          <button 
-            onClick={() => { setActiveTab("MENU"); setShowCategorySidebar(false); scrollToTop(); }} 
+          <button
+            onClick={() => { setActiveTab("MENU"); setShowCategorySidebar(false); scrollToTop(); }}
             className="flex flex-col items-center gap-1 w-[72px] active:scale-95 transition-transform"
           >
             <div className={`relative flex items-center justify-center w-14 h-8 rounded-full transition-colors duration-300 ${activeTab === "MENU" ? "bg-emerald-100" : "bg-transparent"}`}>
@@ -593,8 +634,8 @@ export default function MenuScreen({
           </button>
 
           {/* Profile Tab */}
-          <button 
-            onClick={() => setActiveTab("PAST_ORDERS")} 
+          <button
+            onClick={() => setActiveTab("PAST_ORDERS")}
             className="flex flex-col items-center gap-1 w-[72px] active:scale-95 transition-transform"
           >
             <div className={`relative flex items-center justify-center w-14 h-8 rounded-full transition-colors duration-300 ${activeTab === "PAST_ORDERS" ? "bg-emerald-100" : "bg-transparent"}`}>

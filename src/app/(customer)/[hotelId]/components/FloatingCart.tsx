@@ -1,5 +1,6 @@
 "use client";
-import React, { useMemo } from "react";
+import React, { useMemo, useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { ChevronRight, ShoppingBag, Unlock, Lock } from "lucide-react";
 
 export default function FloatingCart({
@@ -11,27 +12,30 @@ export default function FloatingCart({
   cartSubtotal,
   cart,
 }: any) {
-  if (totalItems <= 0) return null;
-// 🚨 REAL SUBTOTAL INCLUDING VIP ITEMS
-const realSubtotal = useMemo(() => {
+  
+  // 🚨 State to handle React Portal safely in Next.js
+  const [mounted, setMounted] = useState(false);
 
-  return Object.values(cart || {}).reduce(
-    (total: number, c: any) => {
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
-      const price =
-        c?.item?.specialCartDropPrice ??
-        c?.pricePaid ??
-        c?.item?.price ??
-        0;
+  // REAL SUBTOTAL INCLUDING VIP ITEMS
+  const realSubtotal = useMemo(() => {
+    return Object.values(cart || {}).reduce(
+      (total: number, c: any) => {
+        const price =
+          c?.item?.specialCartDropPrice ??
+          c?.pricePaid ??
+          c?.item?.price ??
+          0;
+        return total + (price * c.quantity);
+      },
+      0
+    );
+  }, [cart]);
 
-      return total + (price * c.quantity);
-    },
-    0
-  );
-
-}, [cart]);
-  // 🚨 SMART CART LOGIC: Calculate Drop Store Thresholds
-  // eslint-disable-next-line react-hooks/rules-of-hooks
+  // SMART CART LOGIC: Calculate Drop Store Thresholds
   const { nextRule, activeRule, amountNeeded, progressPercent } = useMemo(() => {
     const cartDrops = (upsellCampaigns || []).filter((c: any) => c.type === 'CART_VALUE' && c.isActive).sort((a: any, b: any) => a.cartThreshold - b.cartThreshold);
     const nRule = cartDrops.find((c: any) => (realSubtotal || 0) < c.cartThreshold);
@@ -41,11 +45,13 @@ const realSubtotal = useMemo(() => {
     return { nextRule: nRule, activeRule: aRule, amountNeeded: needed, progressPercent: progress };
   }, [upsellCampaigns, realSubtotal]);
 
-  return (
-    // 🚨 FIX: Set z-index to z-[200] so it stays above the CollectionBox Modal (z-[100])
-    <div className="lg:hidden fixed bottom-[65px] left-3 right-3 z-[200] animate-slide-up flex flex-col gap-1">
+  if (totalItems <= 0 || !mounted) return null;
 
-      {/* 🚨 THE SMART UPSELL PROMPT INDICATOR */}
+  const CartUI = (
+    // 🚨 FIX: Portaled to body with z-[9999] so it NEVER hides behind anything
+    <div className="lg:hidden fixed bottom-[65px] left-3 right-3 z-[9999] animate-slide-up flex flex-col gap-1 pointer-events-auto">
+
+      {/* THE SMART UPSELL PROMPT INDICATOR */}
       {nextRule && (
         <div className="bg-slate-900 text-white rounded-t-2xl rounded-b-md px-4 py-2 pb-3 -mb-2 shadow-lg border border-slate-700 flex flex-col items-center justify-center relative overflow-hidden">
           <div className="flex items-center gap-1.5 z-10">
@@ -85,4 +91,7 @@ const realSubtotal = useMemo(() => {
       </div>
     </div>
   );
+
+  // 🚨 Inject directly into the body
+  return createPortal(CartUI, document.body);
 }
