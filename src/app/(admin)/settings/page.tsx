@@ -101,7 +101,7 @@ export default function HotelSettings() {
   if (isLoading) return <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50"><div className="w-12 h-12 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin mb-4"></div></div>;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-24 relative overflow-hidden">
+   <div className="min-h-screen bg-slate-50 text-slate-900 font-sans pb-24 relative overflow-x-hidden">
       <div className="absolute top-0 right-1/4 w-[600px] h-[400px] bg-emerald-400/10 rounded-full blur-[120px] pointer-events-none -translate-y-1/2"></div>
       
       <header className="sticky top-0 z-50 bg-white/90 backdrop-blur-xl border-b border-emerald-100 shadow-sm">
