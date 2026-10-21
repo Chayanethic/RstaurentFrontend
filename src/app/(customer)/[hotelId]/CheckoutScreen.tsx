@@ -19,6 +19,8 @@ import toast from "react-hot-toast";
 import { VegMark, NonVegMark, CartControls } from "./components/ItemCards";
 import OrderSuccessView from "./OrderSuccessView";
 
+declare global { interface Window { Youpi?: { pay: (options: any) => void } } }
+
 export default function CheckoutScreen({
   checkoutPhase, setCheckoutPhase, hotelInfo, tableNumber, marketing, couponInput, setCouponInput, appliedCoupon, setAppliedCoupon, handleApplyCoupon,
   cartArray, cart, addToCart, removeFromCart,
@@ -139,55 +141,76 @@ export default function CheckoutScreen({
     hasDismissedSecondarySuggestion,
   ]);
 
-  const loadRazorpayScript = () => {
-    return new Promise((resolve) => {
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve(true);
-      script.onerror = () => resolve(false);
-      document.body.appendChild(script);
-    });
-  };
+  const loadYoupiScript = () => new Promise<boolean>((resolve) => {
+    const src = `${process.env.NEXT_PUBLIC_YOUPI_CHECKOUT_URL || ""}/youpi.js`;
+    if (!process.env.NEXT_PUBLIC_YOUPI_CHECKOUT_URL || !process.env.NEXT_PUBLIC_YOUPI_MERCHANT_KEY) {
+      toast.error("Online payment is not configured yet. Please contact the restaurant.");
+      resolve(false); return;
+    }
+    const existing = document.querySelector(`script[data-youpi-sdk="true"]`) as HTMLScriptElement | null;
+    if ((window as any).Youpi?.pay) { resolve(true); return; }
+    if (existing) { existing.addEventListener("load", () => resolve(!!(window as any).Youpi?.pay), { once: true }); existing.addEventListener("error", () => resolve(false), { once: true }); return; }
+    const script = document.createElement("script");
+    script.src = `${process.env.NEXT_PUBLIC_YOUPI_CHECKOUT_URL!.replace(/\/$/, "")}/youpi.js`;
+    script.dataset.youpiSdk = "true";
+    script.setAttribute("data-youpi-key", process.env.NEXT_PUBLIC_YOUPI_MERCHANT_KEY!);
+    script.setAttribute("data-currency", "INR");
+    script.onload = () => resolve(!!(window as any).Youpi?.pay);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 
   const handlePaymentAndOrder = async () => {
     if (paymentMethod === "CASH") {
-      processFinalOrder();
+      await processFinalOrder();
       return;
     }
-
-    const res = await loadRazorpayScript();
-    if (!res) {
-      toast.error("Failed to load Razorpay. Please check your internet connection.");
+    const sdkReady = await loadYoupiScript();
+    if (!sdkReady) {
+      toast.error("Could not load YOUPI checkout. Check the gateway URL and try again.");
       return;
     }
-
-    const options = {
-      key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || "rzp_test_Shr9jAx6FTQBh6",
-      amount: Math.round(finalPayable * 100),
-      currency: "INR",
-      name: hotelInfo?.name || "Our Restaurant",
-      description: "Food Order Payment",
-      image: "https://cdn-icons-png.flaticon.com/512/3170/3170733.png",
-
-      handler: function (response: any) {
-        toast.success("Payment Successful!");
-        processFinalOrder();
-      },
-
-      prefill: { name: customer?.name || "Customer", contact: customer?.phone || "9999999999" },
-      theme: { color: "#10b981" },
-      modal: {
-        ondismiss: function () {
-          toast.error("Payment cancelled. Order not placed.");
-        }
-      }
-    };
-
-    const paymentObject = new (window as any).Razorpay(options);
-    paymentObject.on("payment.failed", function (response: any) {
-      toast.error(`Payment Failed: ${response.error.description}`);
-    });
-    paymentObject.open();
+    // Create an order as PENDING before opening checkout. Only the signed server webhook
+    // is allowed to mark it paid; the browser callback is not proof of payment.
+    const pendingOrder = await processFinalOrder({ pendingPayment: true, amount: finalPayable });
+    if (!pendingOrder?.id) return;
+    try {
+      (window as any).Youpi.pay({
+        order_id: pendingOrder.id,
+        amount: Number(finalPayable.toFixed(2)),
+        currency: "INR",
+        name: hotelInfo?.name || "Restaurant",
+        description: "Restaurant order payment",
+        handler: async () => {
+          toast.success("Payment submitted. Verifying with the payment server…");
+          const backend = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8080";
+          // Poll backend state, which is changed only by the signature-verified webhook.
+          for (let attempt = 0; attempt < 24; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 2500));
+            try {
+              const response = await fetch(`${backend}/api/orders?hotelId=${encodeURIComponent(String(hotelInfo?.id || ""))}&customerId=${encodeURIComponent(String(customer?.id || ""))}`);
+              if (!response.ok) continue;
+              const data = await response.json();
+              const orders = Array.isArray(data) ? data : (data.orders || []);
+              const order = orders.find((item: any) => String(item.id) === String(pendingOrder.id));
+              if (order?.paymentStatus === "COMPLETED") {
+                await processFinalOrder({ finalizeOnly: true });
+                return;
+              }
+              if (order?.paymentStatus === "FAILED") {
+                toast.error("Payment was not confirmed. Please contact the restaurant before retrying.");
+                return;
+              }
+            } catch { /* retry until verification timeout */ }
+          }
+          toast("Payment is still being verified. Do not pay again; check your order history shortly.", { icon: "⏳" });
+        },
+        onClose: () => toast("Checkout closed. Your order remains pending until payment is verified.", { icon: "ℹ️" })
+      });
+    } catch (error) {
+      console.error("YOUPI checkout error", error);
+      toast.error("Could not start YOUPI checkout. Your order has not been marked paid.");
+    }
   };
 
   // 🚨 ADVANCED CART DISCOUNT MATH
