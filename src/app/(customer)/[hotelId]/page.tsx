@@ -358,7 +358,13 @@ export default function CustomerApp() {
 
   const grandTotal: number = Math.max(0, taxableAmount + totalTaxAmount - discountAmount);
 
-  const processFinalOrder = async () => {
+  const processFinalOrder = async (options: { pendingPayment?: boolean; finalizeOnly?: boolean; amount?: number } = {}) => {
+    if (options.finalizeOnly) {
+      setOrdersPage(1);
+      await fetchMyOrders(1);
+      setCart({}); setAppliedCoupon(null); setCouponInput(""); setIsProcessingPayment(false); setCheckoutPhase("SUCCESS");
+      return { verified: true };
+    }
     setIsProcessingPayment(true);
     const orderItems = Object.entries(safeCart).map(
       ([cartKey, cartItem]: [string, any]) => ({
@@ -376,8 +382,8 @@ export default function CustomerApp() {
       const res = await fetch(`${BACKEND_URL}/api/orders`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          hotelId, tableNumber, items: orderItems, totalAmount: grandTotal, customerId: customer.id, paymentMethod,
-          paymentStatus: paymentMethod === "CASH" ? "PENDING" : "COMPLETED", vipRewardUsed: !!isVipUsed
+          hotelId, tableNumber, items: orderItems, totalAmount: options.amount ?? grandTotal, customerId: customer.id, paymentMethod,
+          paymentStatus: (paymentMethod === "CASH" || options.pendingPayment) ? "PENDING" : "COMPLETED", vipRewardUsed: !!isVipUsed
         })
       });
 
@@ -386,10 +392,15 @@ export default function CustomerApp() {
         toast.error("Order Failed: " + (err.details || err.error || "Please try again."));
         setIsProcessingPayment(false); return;
       }
+      if (options.pendingPayment) {
+        setIsProcessingPayment(false);
+        return await res.json();
+      }
       setOrdersPage(1);
       await fetchMyOrders(1);
       setCart({}); setAppliedCoupon(null); setCouponInput(""); setIsProcessingPayment(false); setCheckoutPhase("SUCCESS");
-    } catch (error) { toast.error("Network Error! Could not reach the server."); setIsProcessingPayment(false); }
+      return await res.json();
+    } catch (error) { toast.error("Network Error! Could not reach the server."); setIsProcessingPayment(false); return null; }
   };
 
   const comboDeals = campaigns.filter(i => i.promotionLabel === 'Combo Deal' && i.isAvailable);
